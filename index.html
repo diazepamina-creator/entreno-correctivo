@@ -215,6 +215,7 @@ nav.tabs button svg{padding:2px 6px;width:22px;height:22px;box-sizing:content-bo
 .gap-row{display:flex;flex-direction:column;gap:4px;padding:8px 0;border-top:1px solid var(--line)}
 .gap-row span{font-weight:600;font-size:15px}
 :root{--hr:#c0392b}@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--hr:#ff7a6b}}:root[data-theme="dark"]{--hr:#ff7a6b}
+.kb-hr b{font-size:72px!important}.as-big.kb-hr{grid-template-columns:1fr}.as-big.kb-hr.in b{color:var(--k-air)}.as-big.kb-hr.under b{color:var(--hr)}.kb-done{flex:2}
 .as-hrok{color:var(--hr);font-weight:650;margin:6px 0}.as-big .hr-over b{color:var(--hr)}
 .fms-tab{width:100%;border-collapse:collapse;font-size:14px;margin:6px 0}.fms-tab th,.fms-tab td{padding:6px 4px;border-bottom:1px solid var(--line);text-align:center}
 .fms-tab th:first-child,.fms-tab td:first-child{text-align:left}.fms-tab tr.on td{background:var(--surface-2,rgba(127,127,127,.12));font-weight:650}
@@ -336,6 +337,7 @@ nav.tabs button svg{padding:2px 6px;width:22px;height:22px;box-sizing:content-bo
   </div>
 </div>
 <div class="airses" id="airses" role="dialog" aria-modal="true" aria-label="Sesión de airbike"></div>
+<div class="airses" id="kbov" role="dialog" aria-modal="true" aria-label="Kettlebell con pulsómetro"></div>
 <div class="airses" id="fmsov" role="dialog" aria-modal="true" aria-label="Chequeo de movimiento"></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <input type="file" id="fileIn" accept="application/json,.json" class="sr" aria-label="Importar copia de seguridad">
@@ -343,7 +345,7 @@ nav.tabs button svg{padding:2px 6px;width:22px;height:22px;box-sizing:content-bo
 <script src="capacitor.js"></script>
 <script>
 "use strict";
-const VERSION = "3.6.0";
+const VERSION = "3.7.0";
 const KEY = "correctivo.v1";
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -993,6 +995,7 @@ function renderFuerza(d, modeChips){
         `<button class="chip sm" data-action="set" data-path="${base}.kg" data-v="${k}" data-num="1" aria-pressed="${kg===k}">${k}</button>`).join("")}</div></div>
       <div class="row" style="margin-top:8px">${stepper(base + ".series", { label:"Series", def:e.s })}${stepper(base + ".reps", { label:e.unit === "reps" ? "Reps/serie" : "Paseos por lado", def:e.n })}</div></div>`;
   });
+  b += kbBtn(d);
   b += `<div style="margin-top:10px">${toggle("b.limpia", "Técnica limpia confirmada en vídeo")}</div>`;
   const n = fzDone(d);
   return card("b", "Bloque B · fuerza", "Front squat · Swing · Remo · Carry", n ? `<span class="pill ${n === FZ.length ? "ok" : ""}">${n}/${FZ.length}</span>` : "", b);
@@ -1022,6 +1025,7 @@ function renderComplejo(d, modeChips){
   });
   b += `<div class="row" style="margin-top:6px"><button class="btn primary" data-action="round-add">+ Ronda ${rounds.length+1}</button>
     ${rounds.length ? `<button class="btn" data-action="round-del">Quitar la última</button>` : ""}</div>`;
+  b += kbBtn(d);
   b += `<div style="margin-top:10px">${toggle("b.limpia", "Técnica limpia confirmada en vídeo")}</div>`;
   const badge = rounds.length ? `<span class="pill ${done >= 3 ? "ok" : ""}">${kgSummary(d)} · ${done} ronda${done===1?"":"s"}</span>` : "";
   return card("b", "Bloque B · complejo bilateral", "Clean · Front Squat · Swing · Remo · Carry", badge, b);
@@ -1630,6 +1634,7 @@ function aiSesion(){
 - Airbike: tests de vatios máximos (sprint de 10 s) y MAS (RPM medias en 5 min); lunes A&A, viernes alta estimulación, fin de semana rodaje suave; dos bloques de 4 semanas y retest en la semana 9.
 - Movilidad Quicksilver: ciclos de 8 semanas (front split, luego straddle cargado), días pesado, medio y ligero de lunes a viernes.
 - Cierre: costilla al final del día, paseo, tomas de proteína, café, peso, cintura, tobillo, vídeo y notas.
+- Kettlebell con pulsómetro (kb.ses, desde el bloque B): swings con descanso hasta que el pulso baja a una cifra (método de repeticiones) o series cada X segundos hasta fallar el test del habla o pasar el umbral (Strong Endurance). Guarda series, reps, pico y tiempo de recuperación por serie.
 - Chequeo de movimiento (pestaña Semana): los 7 tests del FMS hechos solo, cada 4 semanas. Da un foco (primer eslabón flojo según la jerarquía de Gray Cook: elevación de pierna recta, hombro, estabilidad rotatoria, flexión de estabilidad, zancada, valla, sentadilla), sus correctivos y qué aparcar. El patrón con dolor no se carga: fisioterapeuta.
 - Cocina: despensa, lista de la compra, pescado (bonito o atún, máximo 3 raciones a la semana), menú semanal con platos tipo y tanda de cocina.`;
 }
@@ -1677,7 +1682,7 @@ const AIF = {};
   FZ.forEach(x => { b(`b.f.${x.k}.done`, x.t); e(`b.f.${x.k}.kg`, `${x.t}: kg${x.pair ? " por campana" : ""}`, x.kgs); i(`b.f.${x.k}.series`, `${x.t}: series`, 1, 10); i(`b.f.${x.k}.reps`, `${x.t}: ${x.unit === "reps" ? "reps por serie" : "paseos por lado"}`, 1, 30); });
   b("b.limpia", "Técnica limpia confirmada en vídeo");
   b("air.done", "Airbike hecha"); e("air.tipo", "Airbike: tipo", AIR); i("air.rondas", "Airbike: intervalos", 0, 100); i("air.min", "Airbike: minutos", 0, 240);
-  i("air.vatios", "Airbike: vatios medios", 0, 3000); i("air.rpm", "Airbike: RPM medias", 0, 250); i("air.kcal", "Airbike: calorías", 0, 3000); i("air.fc", "Airbike: pulso medio", 40, 220); i("air.fcMax", "Airbike: pulso máximo", 40, 230);
+  i("air.vatios", "Airbike: vatios medios", 0, 3000); i("air.rpm", "Airbike: RPM medias", 0, 250); i("air.kcal", "Airbike: calorías", 0, 3000); i("air.fc", "Airbike: pulso medio", 40, 220); i("kb.series", "Kettlebell con pulsómetro: series", 0, 100); i("kb.reps", "Kettlebell con pulsómetro: reps totales", 0, 2000); i("kb.fcMax", "Kettlebell con pulsómetro: pulso máximo", 40, 230); i("air.fcMax", "Airbike: pulso máximo", 40, 230);
   i("air.testW", "Test de airbike: vatios máximos", 0, 3000); i("air.testRPM", "Test de airbike: RPM medias en 5 min", 0, 250);
   b("paseo.done", "Paseo con los temas"); i("paseo.min", "Paseo: minutos", 1, 300); e("finDia", "Costilla izquierda al final del día", ["Guardada","A medias","Perdida"]);
   n("cuerpo.peso", "Peso (kg)", 50, 160); n("cuerpo.cintura", "Cintura (cm)", 50, 160); n("cuerpo.tobIzq", "Tobillo izquierdo a la pared (cm)", 0, 30); n("cuerpo.tobDer", "Tobillo derecho a la pared (cm)", 0, 30);
@@ -1701,7 +1706,7 @@ function aiDays(n, end = todayIso()){
   const out = {}, lbl = { t:"entreno", o:"opcional", r:"descanso activo" };
   for (let i = n - 1; i >= 0; i--){
     const x = addDays(end, -i), d = DB.days[x];
-    const o = d ? JSON.parse(JSON.stringify(d)) : {}; delete o.ai; if (o.air && o.air.ses) delete o.air.ses.series;
+    const o = d ? JSON.parse(JSON.stringify(d)) : {}; delete o.ai; if (o.air && o.air.ses) delete o.air.ses.series; if (o.kb && o.kb.ses) delete o.kb.ses.series;
     out[x] = Object.keys(o).length ? { dia:`${DOW[parseIso(x).getDay()]} · ${lbl[dayType(x)]}`, ...o } : { dia:`${DOW[parseIso(x).getDay()]} · ${lbl[dayType(x)]}`, sinRegistro:true };
   }
   return out;
@@ -2296,7 +2301,7 @@ async function asConnect(){
 async function asHrConnect(){
   AS.hrConn = "connecting"; AS.hrErr = ""; asRender();
   try{
-    await HRM.connect(asOnHr, () => { AS.hrConn = "lost"; asRender(); });
+    await HRM.connect(hrDispatch, () => { AS.hrConn = "lost"; asRender(); if (KB.phase !== "setup" || $("#kbov").classList.contains("on")) kbRender(); });
     AS.hrConn = "on";
   }catch(e){
     AS.hrConn = "off";
@@ -2304,6 +2309,7 @@ async function asHrConnect(){
   }
   asRender();
 }
+function hrDispatch(o){ asOnHr(o); kbOnHr(o); }
 function asOnHr(o){
   if (!o.hr) return;
   AS.live = { ...AS.live, hr: o.hr, hrAt: Date.now() };
@@ -2312,7 +2318,7 @@ function asOnHr(o){
     if (!L || t - L.t >= 0.9) AS.hrs.push({ t, hr: o.hr });
     if (o.rr && o.rr.length) AS.rr.push(...o.rr);
   }
-  if (AS.phase !== "run") asRenderLive();
+  if (AS.phase !== "run" && AS.open) asRenderLive();
 }
 function asOnData(o){
   const { hr: bikeHr, ...rest } = o;
@@ -2561,6 +2567,189 @@ function asSummaryHtml(){
   return h;
 }
 
+/* ---------------- Kettlebell con pulsómetro (Strong Endurance: descanso por pulso y cada X s) ---------------- */
+const KB_EX = [ { k:"sw2", t:"Swing a dos manos" }, { k:"sw1", t:"Swing a una mano", alt:true }, { k:"sn", t:"Snatch", alt:true }, { k:"otro", t:"Otro" } ];
+const KB_MODES = [ { k:"rec", t:"Descanso por pulso" }, { k:"otm", t:"Cada X segundos" } ];
+const KB = { phase:"setup", hrs:[], sets:[], iv:null, t0:0, warn:"", sum:null };
+const kbCfg = () => { const c = S().kbCfg ||= {}; return Object.assign({ ex:"sw2", mode:"rec", kg:24, reps:10, rec:120, every:60, min:20, umbral:150, maxSets:10 }, c); };
+const kbSet = (k, v) => { (S().kbCfg ||= {})[k] = v; save(); };
+const kbNow = () => (performance.now() - KB.t0) / 1000;
+function kbOpen(){
+  Object.assign(KB, { phase:"setup", hrs:[], sets:[], warn:"", sum:null });
+  $("#kbov").classList.add("on"); document.body.style.overflow = "hidden"; kbRender();
+}
+async function kbClose(){
+  if (KB.phase === "run" && !confirm("¿Salir sin guardar esta sesión?")) return;
+  clearInterval(KB.iv); KB.iv = null; unlockScreen(); KB.phase = "setup";
+  if (!AS.open){ await HRM.close(); AS.hrConn = "off"; }
+  $("#kbov").classList.remove("on"); document.body.style.overflow = ""; render();
+}
+async function kbHrConnect(){
+  AS.hrConn = "connecting"; AS.hrErr = ""; kbRender();
+  try{ await HRM.connect(hrDispatch, () => { AS.hrConn = "lost"; kbRender(); if (AS.open) asRender(); }); AS.hrConn = "on"; }
+  catch(e){ AS.hrConn = "off"; AS.hrErr = /cancel|NotFound|No device|User cancelled/i.test((e && (e.name + " " + e.message)) || "") ? "No se ha elegido el pulsómetro." : ((e && e.message) || "No se ha podido conectar el pulsómetro."); }
+  kbRender();
+}
+function kbOnHr(o){
+  if (!o.hr) return;
+  AS.live = { ...AS.live, hr: o.hr, hrAt: Date.now() };
+  if (KB.phase === "run"){ const t = Math.round(kbNow() * 10) / 10, L = KB.hrs[KB.hrs.length - 1]; if (!L || t - L.t >= 0.9) KB.hrs.push({ t, hr: o.hr }); }
+  if (KB.phase !== "run"){ const el = $("#kbLive"); if (el) el.textContent = hrFresh() ?? "–"; }
+}
+function kbStart(){
+  const c = kbCfg(); KB.cfg = c; KB.hrs = []; KB.sets = []; KB.warn = ""; KB.beeped = {}; KB.phase = "run"; KB.t0 = performance.now();
+  KB.state = c.mode === "rec" ? "ready" : "otm"; KB.setEnd = null; KB.lastSetAt = 0;
+  if (actx && actx.state === "suspended") actx.resume(); beep(1, 1);
+  if (c.mode === "otm"){ beep(990, 300); vib(200); KB.sets.push({ n:1, at:0, hr0: hrFresh() }); }
+  lockScreen(); kbRender(); KB.iv = setInterval(kbTick, 250);
+}
+// descanso por pulso: el usuario pulsa al acabar cada serie
+function kbSetDone(){
+  const c = KB.cfg, t = kbNow();
+  KB.sets.push({ n: KB.sets.length + 1, end: t, hr0: hrFresh(), peak: hrFresh() || undefined });
+  KB.state = "rest"; KB.setEnd = t; KB.beeped = {}; beep(523, 120);
+  if (KB.sets.length >= c.maxSets){ KB.warn = `Has llegado a las ${c.maxSets} series previstas.`; }
+  kbRender();
+}
+function kbTick(){
+  if (KB.phase !== "run") return;
+  const c = KB.cfg, t = kbNow(), hr = hrFresh();
+  if (c.mode === "rec" && KB.state === "rest"){
+    const s = KB.sets[KB.sets.length - 1];
+    const H = KB.hrs.filter(p => p.t >= s.end); if (H.length) s.peak = Math.max(s.peak || 0, ...H.map(p => p.hr));
+    if (hr && t - s.end > 8 && hr <= c.rec && s.peak && s.peak > hr){
+      s.rec = Math.round(t - s.end); KB.state = "ready"; beep(990, 250); setTimeout(() => beep(990, 250), 320); vib([200, 100, 200]);
+      const r = KB.sets.filter(x => x.rec != null).map(x => x.rec);
+      if (r.length >= 4){ const base = r.slice(0, 3).reduce((a, b) => a + b, 0) / 3; if (s.rec > base * 1.8 && s.rec - base > 30) KB.warn = "La recuperación se ha alargado mucho respecto a las primeras series: es buen momento para parar."; }
+    }
+  }
+  if (c.mode === "otm"){
+    const n = Math.floor(t / c.every) + 1, cur = KB.sets[KB.sets.length - 1];
+    const left = c.every - (t % c.every);
+    if (left <= 10 && left > 9.7 && !KB.beeped["talk" + n]){
+      KB.beeped["talk" + n] = 1;
+      if (hr && hr > c.umbral){ KB.warn = `Pulso ${hr} por encima de tu umbral (${c.umbral}) antes de la serie: señal de parada.`; beep(330, 500); vib([300, 100, 300]); }
+    }
+    if (n > KB.sets.length){
+      if (cur){ const H = KB.hrs.filter(p => p.t >= cur.at && p.t < t); if (H.length) cur.peak = Math.max(...H.map(p => p.hr)); }
+      if (t >= c.min * 60){ kbFinish(); return; }
+      KB.sets.push({ n, at: (n - 1) * c.every, hr0: hr }); beep(990, 300); vib(200);
+    }
+    for (let k = 3; k >= 1; k--) if (left <= k && left > k - 0.25 && !KB.beeped[n + "_" + k]){ KB.beeped[n + "_" + k] = 1; beep(660, 80); }
+  }
+  kbRenderRun();
+}
+function kbFinish(talkFail){
+  if (KB.phase !== "run") return;
+  clearInterval(KB.iv); KB.iv = null; unlockScreen();
+  const c = KB.cfg, t = kbNow(), Hs = KB.hrs.map(p => p.hr), ex = KB_EX.find(x => x.k === c.ex);
+  let sets = KB.sets.slice();
+  if (c.mode === "rec" && KB.state === "rest"){ const s = sets[sets.length - 1]; if (s && s.rec == null) s.rec = null; }
+  const avg = a => a.length ? Math.round(a.reduce((s, v) => s + v, 0) / a.length) : null;
+  KB.sum = { date: todayIso(), mode: c.mode, ex: c.ex, exT: ex.t, kg: c.kg, reps: c.reps, sets: sets.length, total: sets.length * c.reps, dur: Math.round(t),
+    hr: avg(Hs), hrMax: Hs.length ? Math.max(...Hs) : null, talkFail: !!talkFail, rec: c.rec, every: c.every, umbral: c.umbral,
+    det: sets.map(s => ({ n: s.n, peak: s.peak ?? null, rec: s.rec ?? null, hr0: s.hr0 ?? null })), series: { hr: Hs, hrT: KB.hrs.map(p => p.t) } };
+  const recs = KB.sum.det.map(x => x.rec).filter(v => v != null); if (recs.length) KB.sum.recAvg = avg(recs);
+  const prev = Object.keys(DB.days).filter(x => x < todayIso() && getp(DB.days[x], "kb.ses.ex") === c.ex && getp(DB.days[x], "kb.ses.mode") === c.mode).sort().pop();
+  if (prev) KB.sum.prev = { date: prev, ...getp(DB.days[prev], "kb.ses") };
+  KB.phase = "done"; beep(784, 200); setTimeout(() => beep(1046, 300), 240); kbRender();
+}
+function kbSave(){
+  const s = KB.sum; if (!s) return;
+  const d = wday(todayIso()), keep = { ...s }; delete keep.prev; keep.series = { hr: s.series.hr.slice(0, 5400) };
+  setp(d, "kb.ses", keep); setp(d, "kb.series", s.sets); setp(d, "kb.reps", s.total); if (s.hrMax) setp(d, "kb.fcMax", s.hrMax);
+  ui.date = todayIso(); ui.open.b = true; commit(); toast("Sesión de kettlebell guardada");
+  KB.phase = "setup"; KB.sum = null; kbClose();
+}
+function kbStepper(k, label, min, max, step){
+  const c = kbCfg();
+  return `<div class="field"><label>${label}</label><div class="stepper sm"><button class="btn" data-action="kb-cfg" data-k="${k}" data-d="${-step}" data-min="${min}" data-max="${max}" aria-label="Menos">−</button><output>${c[k]}</output><button class="btn" data-action="kb-cfg" data-k="${k}" data-d="${step}" data-min="${min}" data-max="${max}" aria-label="Más">+</button></div></div>`;
+}
+function kbRender(){
+  const el = $("#kbov"); if (!el) return;
+  const c = kbCfg();
+  let h = `<div class="as-top"><button class="btn" data-action="kb-close">${KB.phase === "run" ? "Salir" : "Cerrar"}</button>
+    <span class="as-conn ${AS.hrConn === "on" ? "on" : AS.hrConn}">${AS.hrConn === "on" ? "♥ " + esc((HRM.link && HRM.link.name) || "Pulsómetro") : AS.hrConn === "lost" ? "Pulsómetro perdido" : "Sin pulsómetro"}</span></div>`;
+  if (KB.phase === "setup"){
+    h += `<h2 class="as-h">Kettlebell con pulsómetro</h2>
+      ${AS.hrConn === "on" ? "" : `<button class="btn accent as-wide" data-action="kb-hr" ${AS.hrConn === "connecting" ? "disabled" : ""}>${AS.hrConn === "connecting" ? "Conectando…" : S().bleHr && isNative() ? "Conectar el pulsómetro" : "Buscar el pulsómetro"}</button>`}
+      ${AS.hrErr ? `<div class="note bad">${esc(AS.hrErr)}</div>` : ""}
+      <div class="as-live"><div><b id="kbLive">${hrFresh() ?? "–"}</b><small>pulso</small></div></div>
+      <div class="field"><label>Ejercicio</label><div class="chips">${KB_EX.map(x => `<button class="chip sm" data-action="kb-set" data-k="ex" data-v="${x.k}" aria-pressed="${c.ex === x.k}">${x.t}</button>`).join("")}</div></div>
+      <div class="field"><label>Kg</label><div class="chips">${[12, 16, 20, 24, 28, 32].map(k => `<button class="chip sm" data-action="kb-set" data-k="kg" data-v="${k}" data-num="1" aria-pressed="${c.kg === k}">${k}</button>`).join("")}</div></div>
+      <div class="field"><label>Método</label><div class="chips">${KB_MODES.map(x => `<button class="chip sm" data-action="kb-set" data-k="mode" data-v="${x.k}" aria-pressed="${c.mode === x.k}">${x.t}</button>`).join("")}</div></div>`;
+    if (c.mode === "rec") h += `<div class="row as-cfg">${kbStepper("reps", "Reps por serie", 3, 30, 1)}${kbStepper("rec", "Descansa hasta", 90, 160, 5)}${kbStepper("maxSets", "Series máx.", 1, 40, 1)}</div>
+      <div class="note" style="margin-top:12px">Haz la serie y pulsa <b>«Serie hecha»</b>. La app mide el pico de pulso y pita cuando baja a <b>${c.rec} ppm</b>: entonces, la siguiente. Así cada serie sale fresca (método de repeticiones). Para si la técnica o la potencia caen, si notas ardor o si la recuperación se alarga mucho.</div>`;
+    else h += `<div class="row as-cfg">${kbStepper("reps", "Reps por serie", 3, 20, 1)}${kbStepper("every", "Cada (s)", 20, 120, 10)}${kbStepper("min", "Minutos", 5, 50, 5)}</div>
+      <div class="row as-cfg">${kbStepper("umbral", "Tu umbral (ppm)", 120, 185, 1)}</div>
+      <div class="note" style="margin-top:12px">Pita al empezar cada serie${KB_EX.find(x => x.k === c.ex).alt ? " (alternando brazo)" : ""}. A falta de 10 s, di unas frases en voz alta (test del habla): si no puedes, o el pulso pasa de tu umbral, se acabó la sesión. Esfuerzo explosivo pero relajado, al 50 %. Así se mide tu volumen del día (Strong Endurance).</div>`;
+    h += `<button class="btn primary as-wide" data-action="kb-start">${AS.hrConn === "on" ? "Empezar" : "Empezar sin pulsómetro"}</button>`;
+  }
+  if (KB.phase === "run") h += `<div id="kbRun"></div>`;
+  if (KB.phase === "done") h += kbSummaryHtml();
+  el.innerHTML = `<div class="as-wrap">${h}</div>`;
+  if (KB.phase === "run") kbRenderRun();
+  if (KB.phase === "done") kbChart($("#kbChart"), KB.sum.series);
+}
+function kbRenderRun(){
+  const el = $("#kbRun"); if (!el) return;
+  const c = KB.cfg, t = kbNow(), hr = hrFresh(), ex = KB_EX.find(x => x.k === c.ex);
+  let h = "";
+  if (c.mode === "rec"){
+    const s = KB.sets[KB.sets.length - 1];
+    if (KB.state === "ready") h += `<div class="as-phase on">${KB.sets.length ? "¡Lista! Serie " + (KB.sets.length + 1) : "Serie 1"}</div><p class="as-tg">${c.reps} reps de ${esc(ex.t.toLowerCase())} con ${c.kg} kg</p>`;
+    else h += `<div class="as-phase off">Descansa · baja a ${c.rec}</div><div class="as-clock">${asFmt(t - s.end)}</div>${s.peak ? `<p class="as-tg">Pico de la serie: <b>${s.peak}</b> ppm</p>` : ""}`;
+    h += `<div class="as-big kb-hr ${KB.state === "rest" ? (hr && hr <= c.rec + 5 ? "in" : "") : ""}"><div><b>${hr ?? "–"}</b><small>pulso</small></div></div>
+      <p class="as-tg">${KB.sets.length} serie${KB.sets.length === 1 ? "" : "s"} · ${KB.sets.length * c.reps} reps${(r => r.length ? ` · recuperas en ${r[r.length - 1]} s` : "")(KB.sets.map(x => x.rec).filter(v => v != null))}</p>
+      ${KB.warn ? `<div class="note bad">${esc(KB.warn)}</div>` : ""}
+      ${AS.hrConn === "lost" ? `<div class="note bad">Se ha perdido el pulsómetro. <button class="link" data-action="kb-hr">reconectar</button></div>` : ""}
+      <canvas id="kbChart" class="as-chart" height="130"></canvas>
+      <div class="row as-runbtns">${KB.state === "ready" || !hr ? `<button class="btn primary kb-done" data-action="kb-setdone">Serie hecha</button>` : `<button class="btn kb-done" data-action="kb-setdone">Serie hecha (sin esperar)</button>`}<button class="btn accent" data-action="kb-finish">Terminar</button></div>`;
+  } else {
+    const n = KB.sets.length, left = c.every - (t % c.every), side = ex.alt ? (n % 2 ? " · izquierda" : " · derecha") : "";
+    h += `<div class="as-phase ${left > c.every - 12 ? "on" : "off"}">Serie ${n}${side}</div><div class="as-clock">${asFmt(left)}</div>
+      ${left <= 10 ? `<p class="as-tg"><b>Test del habla: di unas frases</b></p>` : `<p class="as-tg">${c.reps} reps · ${asFmt(t)} de ${c.min}:00</p>`}
+      <div class="as-big kb-hr ${hr && hr > c.umbral ? "under" : ""}"><div><b>${hr ?? "–"}</b><small>pulso · umbral ${c.umbral}</small></div></div>
+      <p class="as-tg">${Math.max(0, n - 1)} series completas · ${Math.max(0, n - 1) * c.reps} reps</p>
+      ${KB.warn ? `<div class="note bad">${esc(KB.warn)}</div>` : ""}
+      ${AS.hrConn === "lost" ? `<div class="note bad">Se ha perdido el pulsómetro. <button class="link" data-action="kb-hr">reconectar</button></div>` : ""}
+      <canvas id="kbChart" class="as-chart" height="130"></canvas>
+      <div class="row as-runbtns"><button class="btn" data-action="kb-talk">No paso el test del habla</button><button class="btn accent" data-action="kb-finish">Terminar</button></div>`;
+  }
+  el.innerHTML = h;
+  kbChart($("#kbChart"), { hr: KB.hrs.map(p => p.hr), hrT: KB.hrs.map(p => p.t) }, c.mode === "rec" ? c.rec : c.umbral);
+}
+function kbChart(cv, ser, line){
+  if (!cv) return;
+  const dpr = window.devicePixelRatio || 1, W = cv.clientWidth || 320, H = cv.clientHeight || 130;
+  cv.width = W * dpr; cv.height = H * dpr; const g = cv.getContext("2d"); g.scale(dpr, dpr); g.clearRect(0, 0, W, H);
+  const css = getComputedStyle(document.documentElement), red = (css.getPropertyValue("--hr") || "#c0392b").trim(), ink3 = (css.getPropertyValue("--ink-3") || "#999").trim(), ln = (css.getPropertyValue("--line") || "#ddd").trim();
+  const ys = ser.hr || [], ts = ser.hrT || [];
+  const top = Math.max(180, ...ys) + 5, bot = 50, t0 = ts[0] || 0, t1 = Math.max(ts[ts.length - 1] || 1, t0 + 60);
+  const X = v => 4 + (W - 8) * (v - t0) / (t1 - t0), Y = v => H - 16 - (H - 24) * (v - bot) / (top - bot);
+  g.strokeStyle = ln; g.lineWidth = 1; g.beginPath(); g.moveTo(0, H - 16); g.lineTo(W, H - 16); g.stroke();
+  if (line){ g.setLineDash([3, 4]); g.beginPath(); g.moveTo(0, Y(line)); g.lineTo(W, Y(line)); g.stroke(); g.setLineDash([]); g.fillStyle = ink3; g.font = "11px system-ui"; g.fillText(String(line), 4, Y(line) - 3); }
+  if (ys.length > 1){ g.strokeStyle = red; g.lineWidth = 2; g.beginPath(); ys.forEach((v, i) => { const x = X(ts[i]), y = Y(v); i ? g.lineTo(x, y) : g.moveTo(x, y); }); g.stroke(); }
+  g.fillStyle = ink3; g.font = "11px system-ui"; g.fillText(`${Math.round(top)} ppm`, 4, 11); g.fillText(asFmt(t1 - t0), W - 34, H - 3);
+}
+function kbSummaryHtml(){
+  const s = KB.sum, cell = (v, l) => `<div><b>${v ?? "–"}</b><small>${l}</small></div>`;
+  let h = `<h2 class="as-h">${esc(s.exT)} · ${s.kg} kg</h2>
+    <div class="as-live">${cell(s.sets, "series")}${cell(s.total, "reps")}${cell(asFmt(s.dur), "tiempo")}${cell(s.hr, "pulso medio")}${cell(s.hrMax, "pulso máx.")}${s.recAvg != null ? cell(s.recAvg + " s", "recuperación media") : ""}</div>`;
+  if (s.mode === "rec" && s.det.some(x => x.peak || x.rec != null)) h += `<table class="as-tab"><thead><tr><th>#</th><th>Pico</th><th>Recupera en</th></tr></thead><tbody>${s.det.map(x => `<tr><td>${x.n}</td><td>${x.peak ?? "–"}</td><td>${x.rec != null ? x.rec + " s" : "–"}</td></tr>`).join("")}</tbody></table>
+    <p class="hint">Con las semanas, a igual peso y reps, el pico debería bajar y la recuperación acortarse.</p>`;
+  if (s.mode === "otm") h += `<div class="note ok">${s.sets} series de ${s.reps} cada ${s.every} s${s.talkFail ? ", hasta fallar el test del habla" : ""}. ${s.talkFail ? "Ese es tu volumen del día (100 %): los días medio y ligero, el 80 % y el 60 %." : ""}</div>`;
+  if (s.prev) h += `<p class="hint">Última vez (${esc(fmtDate(s.prev.date))}): ${s.prev.kg} kg · ${s.prev.sets} series de ${s.prev.reps}${s.prev.recAvg != null ? ` · recuperación media ${s.prev.recAvg} s` : ""}${s.prev.hrMax ? ` · máx. ${s.prev.hrMax}` : ""}.</p>`;
+  h += `<canvas id="kbChart" class="as-chart" height="130"></canvas>
+    <div class="row as-runbtns"><button class="btn primary" data-action="kb-save">Guardar en el día</button><button class="btn" data-action="kb-discard">Descartar</button></div>`;
+  return h;
+}
+function kbBtn(d){
+  const s = getp(d, "kb.ses");
+  return `${s ? `<p class="hint" style="margin:10px 0 4px">Con pulsómetro: ${esc(s.exT)} ${s.kg} kg · ${s.sets}×${s.reps}${s.recAvg != null ? ` · recupera en ${s.recAvg} s` : ""}${s.hrMax ? ` · máx. ${s.hrMax}` : ""}</p>` : ""}
+    ${ui.date === todayIso() ? `<button class="btn" style="width:100%;margin-top:8px" data-action="kb-open">♥ Swings con pulsómetro</button>` : ""}`;
+}
+
 
 /* ---------------- Render general ---------------- */
 function render(){
@@ -2630,7 +2819,7 @@ function timerEnd(keep){
   }
   render();
 }
-document.addEventListener("visibilitychange", () => { if ((T.on || AS.phase === "run") && document.visibilityState === "visible") lockScreen(); });
+document.addEventListener("visibilitychange", () => { if ((T.on || AS.phase === "run" || KB.phase === "run") && document.visibilityState === "visible") lockScreen(); });
 
 /* ---------------- Acciones ---------------- */
 let saveTimer = null;
@@ -2693,6 +2882,17 @@ const A = {
   "as-close": () => asClose(),
   "as-connect": () => asConnect(),
   "as-hr": () => asHrConnect(),
+  "kb-open": () => kbOpen(),
+  "kb-close": () => kbClose(),
+  "kb-hr": () => kbHrConnect(),
+  "kb-set": b => { kbSet(b.dataset.k, b.dataset.num ? Number(b.dataset.v) : b.dataset.v); kbRender(); },
+  "kb-cfg": b => { const k = b.dataset.k, v = kbCfg()[k] + Number(b.dataset.d); kbSet(k, Math.max(Number(b.dataset.min), Math.min(Number(b.dataset.max), v))); kbRender(); },
+  "kb-start": () => kbStart(),
+  "kb-setdone": () => kbSetDone(),
+  "kb-finish": () => kbFinish(false),
+  "kb-talk": () => kbFinish(true),
+  "kb-save": () => kbSave(),
+  "kb-discard": () => { if (confirm("¿Descartar esta sesión?")){ KB.sum = null; KB.phase = "setup"; kbRender(); } },
   "as-cap": b => { S().fcTecho = Math.max(100, Math.min(185, fcTecho() + Number(b.dataset.d))); save(); asRender(); },
   "as-mode": b => { AS.mode = b.dataset.v; AS.cfg = asDefaults(AS.mode); asRender(); },
   "as-cfg": b => { const k = b.dataset.k, v = (AS.cfg[k] || 0) + Number(b.dataset.d); AS.cfg[k] = Math.max(Number(b.dataset.min), Math.min(Number(b.dataset.max), v)); asRender(); },
@@ -2861,7 +3061,7 @@ $("#fileIn").addEventListener("change", async e => {
 function toCSV(){
   const cols = ["fecha","sueno","energia","p3_completos","lateral_simetrica","fin_dia_costilla","flexor_hk","frog_resp","pullover_reps","pullover_kg","oso","oso_s","hollow_s","hollow_var","leg_raises","hanging_hollow","rot_izq","rot_der","ext_banco","rib_grab","wall_slides","bu_kg","bu_series","bu_reps","arrastre_reps","arrastre_sin_bu","cadera_bajo_campana","contralateral","isometria_3pos","plancha_pared_s","tgu_kg","tgu_izq","tgu_der",
     "hk_series","hk_reps","hk_reps_antes_ardor","hk_sonda_ok","pie_reps_antes_ardor","pie_costilla_abre","oh_bu_s","oh_lado_s","oh_otro_s","carry","carry_kg","carry_paseos","retest",
-    "b_modo","fsq_kg","fsq_series","fsq_reps","swing_kg","swing_series","swing_reps","row_kg","row_series","row_reps","scarry_kg","scarry_series","scarry_paseos","airbike_tipo","airbike_intervalos","airbike_min","airbike_vatios","airbike_rpm","airbike_kcal","airbike_fc","airbike_fc_max","test_vatios_max","test_rpm_mas","creatina","suero","despertares","luz_antes_2330","cafe_antes_14","tomas_proteina","paseo_min","peso","cintura","tobillo_izq","tobillo_der","mov_nivel","mov_hechos","b_kg_max","b_kg_rondas","b_rondas","b_rondas_completas","b_limpia_video","video","n90_resp","n90_lado_dificil","press_rodillas_reps","oh_marcha","oh_rotaciones","hombro_izq","hombro_der","couch_resp","armbar_s","armbar_kg","bent_armbar","halo","hombro_ext","sldl_reps","sldl_kg","bajada_pierna","volteos","notas"];
+    "b_modo","fsq_kg","fsq_series","fsq_reps","swing_kg","swing_series","swing_reps","row_kg","row_series","row_reps","scarry_kg","scarry_series","scarry_paseos","airbike_tipo","airbike_intervalos","airbike_min","airbike_vatios","airbike_rpm","airbike_kcal","airbike_fc","airbike_fc_max","kb_ejercicio","kb_kg","kb_series","kb_reps","kb_fc_max","kb_recup_s","test_vatios_max","test_rpm_mas","creatina","suero","despertares","luz_antes_2330","cafe_antes_14","tomas_proteina","paseo_min","peso","cintura","tobillo_izq","tobillo_der","mov_nivel","mov_hechos","b_kg_max","b_kg_rondas","b_rondas","b_rondas_completas","b_limpia_video","video","n90_resp","n90_lado_dificil","press_rodillas_reps","oh_marcha","oh_rotaciones","hombro_izq","hombro_der","couch_resp","armbar_s","armbar_kg","bent_armbar","halo","hombro_ext","sldl_reps","sldl_kg","bajada_pierna","volteos","notas"];
   const q = v => v == null ? "" : /[",;\n]/.test(String(v)) ? `"${String(v).replace(/"/g,'""')}"` : String(v);
   const rows = Object.keys(DB.days).sort().map(x => { const d = DB.days[x], g = p => getp(d, p); return [x, d.sueno, d.energia, p3Done(d), g("p3.lateral") ? 1 : "", d.finDia, g("extra.flex.done") ? 1 : "", g("extra.frog.done") ? (g("extra.frog.resp") ?? "sí") : "",
     g("extra.pull.done") ? (g("extra.pull.reps") ?? "sí") : "", g("extra.pull.kg"), g("extra.bear.done") ? (g("extra.bear.var") ?? "sí") : "", g("extra.bear.secs"),
@@ -2871,7 +3071,7 @@ function toCSV(){
     g("a.hk.series"), g("a.hk.reps"), g("a.hk.ardor"), g("a.hk.sondaOk") ? 1 : "", g("a.pie.ardor"), g("a.pie.abre") ? 1 : "",
     g("a.oh.bu"), g("a.oh.lado"), g("a.oh.otro"), g("a.carry.var"), g("a.carry.kg"), g("a.carry.paseos"), g("a.retest.done") ? 1 : "",
     hasB(d) ? bMode(d, x) : "", ...FZ.flatMap(e => getp(d, "b.f."+e.k+".done") ? [g("b.f."+e.k+".kg"), g("b.f."+e.k+".series"), g("b.f."+e.k+".reps")] : ["","",""]),
-    airDone(d) ? (g("air.tipo") ?? "sí") : "", g("air.rondas"), g("air.min"), g("air.vatios"), g("air.rpm"), g("air.kcal"), g("air.fc"), g("air.fcMax"), g("air.testW"), g("air.testRPM"), g("sup.cre") ? 1 : "", g("sup.suero") ? 1 : "",
+    airDone(d) ? (g("air.tipo") ?? "sí") : "", g("air.rondas"), g("air.min"), g("air.vatios"), g("air.rpm"), g("air.kcal"), g("air.fc"), g("air.fcMax"), g("kb.ses.exT"), g("kb.ses.kg"), g("kb.series"), g("kb.reps"), g("kb.fcMax"), g("kb.ses.recAvg"), g("air.testW"), g("air.testRPM"), g("sup.cre") ? 1 : "", g("sup.suero") ? 1 : "",
     d.despertares, g("hab.luz") ? 1 : "", g("hab.cafe") ? 1 : "", g("hab.prot"), g("paseo.done") ? (g("paseo.min") ?? "sí") : "", g("cuerpo.peso"), g("cuerpo.cintura"), g("cuerpo.tobIzq"), g("cuerpo.tobDer"),
     (() => { const m = movPlan(x); return m.lv && movDone(d) ? MOV_LV[m.lv] : ""; })(), movDone(d) || "", maxBkg(d), roundKgs(d).join("/"), (g("b.rounds")||[]).length || "", roundsDone(d) || "", g("b.limpia") ? 1 : "", d.video ? 1 : "", g("extra.n90.done") ? (g("extra.n90.resp") ?? "sí") : "", g("extra.n90.dif"), g("a.tk.done") ? (g("a.tk.reps") ?? "sí") : "", g("a.oh.march") ? 1 : "", g("a.oh.rot") ? 1 : "", g("cuerpo.hIzq"), g("cuerpo.hDer"), g("extra.couch.done") ? (g("extra.couch.resp") ?? "sí") : "", g("extra.armbar.done") ? (g("extra.armbar.secs") ?? "sí") : "", g("extra.armbar.kg"), g("extra.barm.done") ? 1 : "", g("extra.halo.done") ? (g("extra.halo.reps") ?? "sí") : "", g("extra.shext.done") ? 1 : "", g("extra.sldl.done") ? (g("extra.sldl.reps") ?? "sí") : "", g("extra.sldl.kg"), g("extra.llower.done") ? (g("extra.llower.reps") ?? "sí") : "", g("extra.roll.done") ? (g("extra.roll.dif") ?? "sí") : "", d.notas].map(q).join(","); });
   return [cols.join(","), ...rows].join("\n");
