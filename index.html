@@ -338,6 +338,7 @@ nav.tabs button svg{padding:2px 6px;width:22px;height:22px;box-sizing:content-bo
 </div>
 <div class="airses" id="airses" role="dialog" aria-modal="true" aria-label="Sesión de airbike"></div>
 <div class="airses" id="kbov" role="dialog" aria-modal="true" aria-label="Kettlebell con pulsómetro"></div>
+<div class="airses" id="rtov" role="dialog" aria-modal="true" aria-label="Test en reposo"></div>
 <div class="airses" id="fmsov" role="dialog" aria-modal="true" aria-label="Chequeo de movimiento"></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <input type="file" id="fileIn" accept="application/json,.json" class="sr" aria-label="Importar copia de seguridad">
@@ -345,7 +346,7 @@ nav.tabs button svg{padding:2px 6px;width:22px;height:22px;box-sizing:content-bo
 <script src="capacitor.js"></script>
 <script>
 "use strict";
-const VERSION = "3.7.0";
+const VERSION = "3.8.0";
 const KEY = "correctivo.v1";
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -613,6 +614,7 @@ function renderHoy(){
       ${toggle("hab.luz", "Anoche, luz apagada antes de las 23:30")}</div>
     <div class="field" style="margin-top:10px"><label>Suplementos de hoy</label><div class="chips">${toggle("sup.cre", "Creatina")}${toggle("sup.suero", "Suero")}</div></div>
     ${sleep === "mal" && train ? `<div class="note">Has dormido mal: el Bloque A no cambia, pero en el complejo baja un escalón de kg o haz menos rondas.</div>` : ""}
+    ${rtCardHtml(d)}
   `);
 
   // P3
@@ -1135,6 +1137,13 @@ function renderHist(){
   h += chartCard("c10", "Tests de airbike", "Vatios máximos (10 s) y RPM medias en 5 min: suben si mejora tu motor", [
     { name:"Vatios máx.", pts: series("air.testW"), c:"var(--series-1)" },
     { name:"RPM 5 min", pts: series("air.testRPM"), c:"var(--series-2)" }], "");
+  h += chartCard("c12", "Pulso", "En reposo por la mañana y al final del test de bici a vatios fijos: si baja con las semanas, mejora tu forma", [
+    { name:"En reposo", pts: series("test.rhr"), c:"var(--series-1)" },
+    { name:"Test de bici", pts: series("air.subHr"), c:"var(--series-2)" }], " ppm");
+  h += chartCard("c13", "VFC por la mañana", "RMSSD del test en reposo: mira la tendencia, no el día suelto", [
+    { name:"VFC", pts: series("test.rmssd"), c:"var(--series-1)" }], " ms");
+  h += chartCard("c14", "Recuperación del pulso", "Cuánto baja en el primer minuto tras el test de bici: más es mejor", [
+    { name:"Bajada en 1 min", pts: series("air.subHrr"), c:"var(--series-1)" }], " ppm");
   h += chartCard("c6", "Cintura", "Cada dos semanas, en ayunas, a la altura del ombligo", [
     { name:"Cintura", pts: series("cuerpo.cintura"), c:"var(--series-1)" }], " cm");
   h += chartCard("c11", "Tobillo (rodilla a la pared)", "Cada dos semanas · más de 10 cm es buena movilidad · la meta es que se igualen", [
@@ -1634,6 +1643,7 @@ function aiSesion(){
 - Airbike: tests de vatios máximos (sprint de 10 s) y MAS (RPM medias en 5 min); lunes A&A, viernes alta estimulación, fin de semana rodaje suave; dos bloques de 4 semanas y retest en la semana 9.
 - Movilidad Quicksilver: ciclos de 8 semanas (front split, luego straddle cargado), días pesado, medio y ligero de lunes a viernes.
 - Cierre: costilla al final del día, paseo, tomas de proteína, café, peso, cintura, tobillo, vídeo y notas.
+- Tests de pulso: test en reposo semanal por la mañana (test.rhr, test.rmssd = VFC) y test de bici de 6 min a vatios fijos + 2 min de recuperación cada 3-4 semanas (air.subW, air.subHr, air.subHrr). Lo que cuenta es la tendencia.
 - Kettlebell con pulsómetro (kb.ses, desde el bloque B): swings con descanso hasta que el pulso baja a una cifra (método de repeticiones) o series cada X segundos hasta fallar el test del habla o pasar el umbral (Strong Endurance). Guarda series, reps, pico y tiempo de recuperación por serie.
 - Chequeo de movimiento (pestaña Semana): los 7 tests del FMS hechos solo, cada 4 semanas. Da un foco (primer eslabón flojo según la jerarquía de Gray Cook: elevación de pierna recta, hombro, estabilidad rotatoria, flexión de estabilidad, zancada, valla, sentadilla), sus correctivos y qué aparcar. El patrón con dolor no se carga: fisioterapeuta.
 - Cocina: despensa, lista de la compra, pescado (bonito o atún, máximo 3 raciones a la semana), menú semanal con platos tipo y tanda de cocina.`;
@@ -1682,7 +1692,8 @@ const AIF = {};
   FZ.forEach(x => { b(`b.f.${x.k}.done`, x.t); e(`b.f.${x.k}.kg`, `${x.t}: kg${x.pair ? " por campana" : ""}`, x.kgs); i(`b.f.${x.k}.series`, `${x.t}: series`, 1, 10); i(`b.f.${x.k}.reps`, `${x.t}: ${x.unit === "reps" ? "reps por serie" : "paseos por lado"}`, 1, 30); });
   b("b.limpia", "Técnica limpia confirmada en vídeo");
   b("air.done", "Airbike hecha"); e("air.tipo", "Airbike: tipo", AIR); i("air.rondas", "Airbike: intervalos", 0, 100); i("air.min", "Airbike: minutos", 0, 240);
-  i("air.vatios", "Airbike: vatios medios", 0, 3000); i("air.rpm", "Airbike: RPM medias", 0, 250); i("air.kcal", "Airbike: calorías", 0, 3000); i("air.fc", "Airbike: pulso medio", 40, 220); i("kb.series", "Kettlebell con pulsómetro: series", 0, 100); i("kb.reps", "Kettlebell con pulsómetro: reps totales", 0, 2000); i("kb.fcMax", "Kettlebell con pulsómetro: pulso máximo", 40, 230); i("air.fcMax", "Airbike: pulso máximo", 40, 230);
+  i("air.vatios", "Airbike: vatios medios", 0, 3000); i("air.rpm", "Airbike: RPM medias", 0, 250); i("air.kcal", "Airbike: calorías", 0, 3000); i("air.fc", "Airbike: pulso medio", 40, 220); i("test.rhr", "Pulso en reposo por la mañana", 30, 120); i("test.rmssd", "VFC por la mañana (RMSSD, ms)", 5, 250); i("air.subHr", "Test de bici a vatios fijos: pulso final", 60, 220); i("air.subHrr", "Test de bici: bajada del pulso en 1 min", 0, 100);
+  i("kb.series", "Kettlebell con pulsómetro: series", 0, 100); i("kb.reps", "Kettlebell con pulsómetro: reps totales", 0, 2000); i("kb.fcMax", "Kettlebell con pulsómetro: pulso máximo", 40, 230); i("air.fcMax", "Airbike: pulso máximo", 40, 230);
   i("air.testW", "Test de airbike: vatios máximos", 0, 3000); i("air.testRPM", "Test de airbike: RPM medias en 5 min", 0, 250);
   b("paseo.done", "Paseo con los temas"); i("paseo.min", "Paseo: minutos", 1, 300); e("finDia", "Costilla izquierda al final del día", ["Guardada","A medias","Perdida"]);
   n("cuerpo.peso", "Peso (kg)", 50, 160); n("cuerpo.cintura", "Cintura (cm)", 50, 160); n("cuerpo.tobIzq", "Tobillo izquierdo a la pared (cm)", 0, 30); n("cuerpo.tobDer", "Tobillo derecho a la pared (cm)", 0, 30);
@@ -2222,6 +2233,7 @@ const AS_MODES = [
   { k:"easy", t:"Rodaje suave",      tipo:"Rodaje suave",      metric:"rpm" },
   { k:"tw",   t:"Test · vatios",     tipo:"Test",              metric:"w" },
   { k:"tm",   t:"Test · 5 min",      tipo:"Test",              metric:"rpm" },
+  { k:"sub",  t:"Test · pulso a vatios fijos", tipo:"Test",        metric:"w" },
   { k:"free", t:"Libre",             tipo:"Otro",              metric:"w" },
 ];
 const AS = { open:false, phase:"setup", conn:"off", hrConn:"off", hrErr:"", hrs:[], rr:[], err:"", mode:null, cfg:{}, live:{}, samples:[], segs:[], segIdx:0, t0:0, iv:null, ivs:[], warn:"", sum:null, lostAt:0 };
@@ -2233,12 +2245,14 @@ function asDefaults(k){
   if (k === "easy") return { warm:0, min: P && w.block === 2 ? 25 : 20 };
   if (k === "tw") return { warm:180 };
   if (k === "tm") return { warm:180 };
+  if (k === "sub") return { warm:0 };
   return { warm:0 };
 }
 function asTarget(k){
   const t = S().airTests || {};
   if (k === "aa" && t.maxW) return { lo: Math.round(t.maxW * 0.85), hi: Math.round(t.maxW * 0.87), u:"W" };
   if (k === "hs" && t.mas) return { lo: Math.round(t.mas * 1.2), hi: Math.round(t.mas * 1.2) + 5, u:"RPM" };
+  if (k === "sub"){ const w = S().subW || 140; return { lo: w - 10, hi: w + 10, u:"W" }; }
   if (k === "easy" && t.mas) return { lo: Math.round(t.mas * 0.6), hi: Math.round(t.mas * 0.72), u:"RPM" };
   return null;
 }
@@ -2251,7 +2265,8 @@ function asBuildSegs(){
   if (k === "tw"){ s.push({ kind:"off", dur:15, label:"Prepárate: salida lanzada" }); s.push({ kind:"on", dur:10, n:1, label:"¡A tope 10 segundos!" }); }
   if (k === "tm"){ s.push({ kind:"off", dur:15, label:"Prepárate" }); s.push({ kind:"on", dur:300, n:1, label:"5 minutos a tope y constante" }); }
   if (k === "free") s.push({ kind:"steady", dur:0, label:"Sesión libre" });
-  s.push({ kind:"cool", dur: k === "free" || k === "easy" ? 0 : 120, label:"Vuelta a la calma" });
+  if (k === "sub"){ s.push({ kind:"steady", dur:360, label:`6 minutos a ${S().subW || 140} W constantes` }); s.push({ kind:"rest", dur:120, label:"Para: sentado, sin pedalear" }); }
+  s.push({ kind:"cool", dur: k === "free" || k === "easy" || k === "sub" ? 0 : 120, label:"Vuelta a la calma" });
   let t = 0; s.forEach(x => { x.at = t; t += x.dur; });
   return s;
 }
@@ -2309,7 +2324,7 @@ async function asHrConnect(){
   }
   asRender();
 }
-function hrDispatch(o){ asOnHr(o); kbOnHr(o); }
+function hrDispatch(o){ asOnHr(o); kbOnHr(o); rtOnHr(o); }
 function asOnHr(o){
   if (!o.hr) return;
   AS.live = { ...AS.live, hr: o.hr, hrAt: Date.now() };
@@ -2372,6 +2387,7 @@ function asTick(){
     if (seg.kind === "on"){ beep(990, 300); vib(200); }
     else if (prev && prev.kind === "on"){ beep(523, 200); setTimeout(() => beep(523, 200), 260); vib([120, 80, 120]); }
     else if (seg.kind === "cool" && prev){ beep(784, 300); }
+    else if (seg.kind === "rest"){ beep(523, 300); setTimeout(() => beep(523, 300), 360); vib([200, 100, 200]); }
   }
   // cuenta atrás antes de cada parte fuerte
   const nx = AS.segs[i + 1];
@@ -2391,6 +2407,7 @@ function asTick(){
     else { AS.hrOver = 0; if (AS.beeped.hrOver && hr && hr <= cap - 3){ AS.beeped.hrOver = 0; AS.warn = ""; } }
   }
   if (seg.kind === "cool" && seg.dur && t >= seg.at + seg.dur){ asFinish(); return; }
+  if (k === "sub" && t >= 480){ asFinish(); return; }
   if (!AS.lastDraft || t - AS.lastDraft > 5){ AS.lastDraft = t; asDraftSave(); }
   asRenderRun(t, seg);
 }
@@ -2405,6 +2422,13 @@ function asFinish(recovered){
   const k = AS.mode, sum = { mode:k, dur: Math.round(t), dist, w: avg(W), pw: W.length ? Math.max(...W) : null, r: avg(R), pr: R.length ? Math.max(...R) : null, iv: AS.ivs.slice() };
   if (k === "tw"){ const s = AS.ivs[0]; sum.testW = s && s.pw; }
   if (k === "tm"){ const s = AS.ivs[0]; sum.testRPM = s && s.r; sum.testAvgW = s && s.w; }
+  if (k === "sub"){
+    const win = (a, b) => AS.hrs.filter(p => p.t >= a && p.t <= b).map(p => p.hr), m = a => a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : null;
+    const Wm = xs.filter(p => p.t >= 60 && p.t <= 360 && p.w != null).map(p => p.w);
+    sum.subW = S().subW || 140; sum.subWavg = m(Wm); sum.subHr = m(win(330, 360));
+    const h60 = m(win(415, 425)); sum.subHrr = sum.subHr != null && h60 != null && t >= 418 ? sum.subHr - h60 : null;
+    sum.subOk = sum.subWavg != null && Math.abs(sum.subWavg - sum.subW) <= 15;
+  }
   const ivs = sum.iv.filter(x => x.pw != null || x.r != null);
   if (ivs.length >= 3){ const key = AS_MODES.find(m => m.k === k).metric === "w" ? "pw" : "r"; const f = ivs.slice(0, 2), l = ivs.slice(-2); const fa = f.reduce((s, x) => s + (x[key] || 0), 0) / f.length, la = l.reduce((s, x) => s + (x[key] || 0), 0) / l.length; if (fa) sum.drop = Math.round((1 - la / fa) * 100); }
   // comparación con la última sesión del mismo tipo
@@ -2431,6 +2455,7 @@ function asSave(asTests){
   if (s.w != null) setp(d, "air.vatios", s.w); if (s.r != null) setp(d, "air.rpm", s.r);
   if (s.testW) setp(d, "air.testW", s.testW); if (s.testRPM) setp(d, "air.testRPM", Math.round(s.testRPM));
   if (s.hr) setp(d, "air.fc", s.hr); if (s.hrMax) setp(d, "air.fcMax", s.hrMax);
+  if (s.mode === "sub"){ setp(d, "air.subW", s.subW); if (s.subHr != null) setp(d, "air.subHr", s.subHr); if (s.subHrr != null) setp(d, "air.subHrr", s.subHrr); }
   const keep = { ...s }; delete keep.prev;
   keep.series = { w: s.series.w.slice(0, 3600), r: s.series.r.slice(0, 3600) };
   if (s.series.hr) keep.series.hr = s.series.hr.slice(0, 3600);
@@ -2463,8 +2488,9 @@ function asRender(){
       <div class="as-live" id="asLive">${asLiveHtml()}</div>
       <div class="field"><label>Tipo de sesión</label><div class="chips">${AS_MODES.map(x => `<button class="chip sm" data-action="as-mode" data-v="${x.k}" aria-pressed="${AS.mode === x.k}">${x.t}${asSuggestMode() === x.k ? " · hoy" : ""}</button>`).join("")}</div></div>`;
     if (m.iv) h += `<div class="row as-cfg">${asStep("reps", "Series", 1, 40)}${asStep("on", "Fuerte (s)", 3, 120)}${asStep("off", "Suave (s)", 5, 300)}</div>`;
+    if (AS.mode === "sub") h += `<div class="row as-cfg"><div class="field"><label>Vatios fijos</label><div class="stepper sm"><button class="btn" data-action="as-subw" data-d="-10" aria-label="Menos">−</button><output>${S().subW || 140}</output><button class="btn" data-action="as-subw" data-d="10" aria-label="Más">+</button></div></div></div>`;
     if (AS.mode === "easy") h += `<div class="row as-cfg">${asStep("min", "Minutos", 5, 90)}<div class="field"><label>Techo de pulso</label><div class="stepper sm"><button class="btn" data-action="as-cap" data-d="-1" aria-label="Menos">−</button><output>${fcTecho()}</output><button class="btn" data-action="as-cap" data-d="1" aria-label="Más">+</button></div></div></div>`;
-    if (AS.mode !== "free" && AS.mode !== "easy") h += `<div class="field" style="margin-top:8px"><label>Calentamiento</label><div class="chips">${[0, 120, 180, 300].map(v => `<button class="chip sm" data-action="as-warm" data-v="${v}" aria-pressed="${c.warm === v}">${v ? v / 60 + " min" : "sin"}</button>`).join("")}</div></div>`;
+    if (AS.mode !== "free" && AS.mode !== "easy" && AS.mode !== "sub") h += `<div class="field" style="margin-top:8px"><label>Calentamiento</label><div class="chips">${[0, 120, 180, 300].map(v => `<button class="chip sm" data-action="as-warm" data-v="${v}" aria-pressed="${c.warm === v}">${v ? v / 60 + " min" : "sin"}</button>`).join("")}</div></div>`;
     h += `<div class="note" style="margin-top:12px">${asModeHelp(tg, t)}</div>
       <button class="btn primary as-wide" data-action="as-start">${AS.conn === "on" ? "Empezar" : "Empezar sin conexión (solo tiempos)"}</button>`;
   }
@@ -2482,6 +2508,7 @@ function asModeHelp(tg, t){
   if (k === "aa") return tg ? `Sprints con salida lanzada a <b>${tg.lo}-${tg.hi} W</b> (85-87 % de tus ${t.maxW} W). Si dos seguidos se quedan cortos, se acabó la parte dura.` : "Sin test de vatios máximos todavía: haz primero el «Test · vatios».";
   if (k === "hs") return tg ? `Partes fuertes a <b>${tg.lo} RPM</b> (120 % de tu MAS de ${t.mas} RPM) y suave entre medias.` : "Sin test de 5 minutos todavía: haz primero el «Test · 5 min» para tener tu MAS.";
   if (k === "easy") return (tg ? `Mantente entre <b>${tg.lo} y ${tg.hi} RPM</b>: tienes que poder hablar. Te aviso si te pasas.` : "Ritmo de conversación. Con el «Test · 5 min» te marcaré las RPM.") + (AS.hrConn === "on" ? ` Con el pulsómetro, además, te aviso si pasas de <b>${fcTecho()} ppm</b> más de 20 segundos.` : "");
+  if (k === "sub") return `6 minutos lo más constante posible a <b>${S().subW || 140} W</b> (te lo marco en verde) y, al pitido, 2 minutos sentado sin pedalear. Mide tu pulso al final y cuánto baja en el primer minuto. Cada 3-4 semanas, descansado, misma hora y siempre a los mismos vatios. ${AS.hrConn === "on" ? "" : "<b>Conecta el pulsómetro antes de empezar.</b>"}`;
   if (k === "tw") return "Calienta, y al pitido sprint de 10 segundos a tope con salida lanzada. Se guarda el pico de vatios.";
   if (k === "tm") return "Calienta, y al pitido 5 minutos lo más fuerte que puedas mantener, constante. Se guarda la media de RPM (tu MAS).";
   return "Registra lo que hagas: tiempo, vatios, RPM y distancia.";
@@ -2549,6 +2576,7 @@ function asSummaryHtml(){
     <div class="as-live">${cell(asFmt(s.dur), "tiempo")}${cell(s.dist ? (s.dist / 1000).toFixed(2).replace(".", ",") + " km" : null, "distancia")}${cell(s.w, "W medios")}${cell(s.pw, "W pico")}${cell(s.r, "RPM medias")}${cell(s.pr, "RPM pico")}${s.hr ? cell(s.hr, "pulso medio") + cell(s.hrMax, "pulso máx.") : ""}</div>`;
   if (s.hrCap != null) h += `<div class="note ${s.hrOverPct > 10 ? "bad" : "ok"}">${s.hrOverPct ? `${s.hrOverPct} % del rodaje por encima de ${s.hrCap} ppm${s.hrOverPct > 10 ? ": la próxima vez, más suave" : ""}.` : `Todo el rodaje por debajo de ${s.hrCap} ppm: suave de verdad.`}${s.w && s.hr ? ` ${s.w} W a ${s.hr} ppm de media.` : ""}</div>`;
   if (s.mode === "tw") h += `<div class="note ok">Vatios máximos: <b>${s.testW ?? "–"} W</b>${(S().airTests || {}).maxW ? ` (antes: ${S().airTests.maxW} W)` : ""}.</div>`;
+  if (s.mode === "sub") h += s.subHr != null ? `<div class="note ${s.subOk ? "ok" : ""}">A ${s.subW} W: pulso al final de los 6 min <b>${s.subHr} ppm</b>${s.subHrr != null ? ` · en el primer minuto de recuperación bajó <b>${s.subHrr}</b>` : ""}.${s.subOk ? "" : ` Ojo: la media fue ${s.subWavg ?? "–"} W, lejos de ${s.subW}; el test vale menos para comparar.`}${s.prev && s.prev.subHr ? ` La última vez: ${s.prev.subHr} ppm${s.prev.subHrr != null ? `, bajó ${s.prev.subHrr}` : ""}.` : ""} Menos pulso a igual potencia y más bajada = mejor forma.</div>` : `<div class="note bad">Sin datos de pulso: este test necesita el pulsómetro.</div>`;
   if (s.mode === "tm") h += `<div class="note ok">MAS: <b>${s.testRPM != null ? Math.round(s.testRPM) : "–"} RPM</b> de media en 5 minutos (${s.testAvgW ?? "–"} W)${(S().airTests || {}).mas ? ` · antes: ${S().airTests.mas} RPM` : ""}.</div>`;
   if (s.iv.length && m.iv){
     h += `<table class="as-tab"><thead><tr><th>#</th><th>W pico</th><th>W medios</th><th>RPM</th>${s.hr ? "<th>Pulso</th><th>Baja</th>" : ""}</tr></thead><tbody>${s.iv.map(x => {
@@ -2750,6 +2778,100 @@ function kbBtn(d){
     ${ui.date === todayIso() ? `<button class="btn" style="width:100%;margin-top:8px" data-action="kb-open">♥ Swings con pulsómetro</button>` : ""}`;
 }
 
+/* ---------------- Test en reposo: pulso y VFC (RMSSD) por la mañana ---------------- */
+const RT = { phase:"setup", hrs:[], rr:[], iv:null, t0:0, res:null };
+const RT_DUR = 180, RT_FROM = 60;
+function rtCardHtml(d){
+  const last = Object.keys(DB.days).filter(x => x <= ui.date && getp(DB.days[x], "test.rmssd") != null).sort().pop();
+  const td = getp(d, "test.rmssd") != null;
+  return `<div style="margin-top:10px">${td ? `<p class="hint" style="margin:0 0 6px">Test en reposo de hoy: <b>${getp(d, "test.rhr") ?? "–"} ppm</b> · VFC <b>${getp(d, "test.rmssd")} ms</b></p>` : last ? `<p class="hint" style="margin:0 0 6px">Último test en reposo (${esc(fmtDate(last))}): ${getp(DB.days[last], "test.rhr") ?? "–"} ppm · VFC ${getp(DB.days[last], "test.rmssd")} ms</p>` : ""}
+    ${ui.date === todayIso() && !td ? `<button class="btn" style="width:100%" data-action="rt-open">♥ Test en reposo (3 min)</button>` : ""}</div>`;
+}
+function rtOpen(){ Object.assign(RT, { phase:"setup", hrs:[], rr:[], res:null }); $("#rtov").classList.add("on"); document.body.style.overflow = "hidden"; rtRender(); }
+async function rtClose(){
+  if (RT.phase === "run" && !confirm("¿Cancelar el test?")) return;
+  clearInterval(RT.iv); RT.iv = null; unlockScreen(); RT.phase = "setup";
+  if (!AS.open && !$("#kbov").classList.contains("on")){ await HRM.close(); AS.hrConn = "off"; }
+  $("#rtov").classList.remove("on"); document.body.style.overflow = ""; render();
+}
+async function rtHrConnect(){
+  AS.hrConn = "connecting"; AS.hrErr = ""; rtRender();
+  try{ await HRM.connect(hrDispatch, () => { AS.hrConn = "lost"; rtRender(); }); AS.hrConn = "on"; }
+  catch(e){ AS.hrConn = "off"; AS.hrErr = /cancel|NotFound|No device|User cancelled/i.test((e && (e.name + " " + e.message)) || "") ? "No se ha elegido el pulsómetro." : ((e && e.message) || "No se ha podido conectar el pulsómetro."); }
+  rtRender();
+}
+function rtOnHr(o){
+  if (RT.phase === "run"){
+    const t = (performance.now() - RT.t0) / 1000;
+    RT.hrs.push({ t, hr: o.hr }); if (o.rr) o.rr.forEach(v => RT.rr.push({ t, v }));
+  }
+  if ($("#rtov") && $("#rtov").classList.contains("on") && RT.phase !== "done"){ const el = $("#rtLive"); if (el) el.textContent = hrFresh() ?? "–"; }
+}
+function rtStart(){
+  RT.hrs = []; RT.rr = []; RT.phase = "run"; RT.t0 = performance.now();
+  if (actx && actx.state === "suspended") actx.resume(); beep(1, 1);
+  lockScreen(); rtRender(); RT.iv = setInterval(rtTick, 500);
+}
+function rmssd(rrs){
+  const ok = []; let prev = null;
+  rrs.forEach(v => { if (v < 300 || v > 2000){ prev = null; return; } if (prev != null && Math.abs(v - prev) / prev < 0.2) ok.push(v - prev); prev = v; });
+  return ok.length >= 20 ? Math.round(Math.sqrt(ok.reduce((s, d) => s + d * d, 0) / ok.length)) : null;
+}
+function rtTick(){
+  const t = (performance.now() - RT.t0) / 1000;
+  if (t >= RT_DUR){
+    clearInterval(RT.iv); RT.iv = null; unlockScreen();
+    const rr = RT.rr.filter(x => x.t >= RT_FROM).map(x => x.v).filter(v => v >= 300 && v <= 2000);
+    const H = RT.hrs.filter(x => x.t >= RT_FROM).map(x => x.hr);
+    const rhr = rr.length >= 30 ? Math.round(60000 / (rr.reduce((s, v) => s + v, 0) / rr.length)) : (H.length ? Math.round(H.reduce((s, v) => s + v, 0) / H.length) : null);
+    RT.res = { rhr, rmssd: rmssd(rr), n: rr.length };
+    const prev = Object.keys(DB.days).filter(x => x < todayIso() && getp(DB.days[x], "test.rmssd") != null).sort().slice(-7);
+    if (prev.length >= 3){
+      const m = a => a.reduce((s, v) => s + v, 0) / a.length;
+      RT.res.base = { rmssd: Math.round(m(prev.map(x => getp(DB.days[x], "test.rmssd")))), rhr: Math.round(m(prev.map(x => getp(DB.days[x], "test.rhr")).filter(v => v != null))), n: prev.length };
+    }
+    RT.phase = "done"; beep(784, 200); setTimeout(() => beep(1046, 300), 240); vib([150, 80, 300]); rtRender(); return;
+  }
+  const el = $("#rtClock"); if (el) el.textContent = asFmt(RT_DUR - t);
+  const ph = $("#rtPh"); if (ph) ph.textContent = t < RT_FROM ? "Estabilizando… quieto y respirando normal" : "Midiendo… no te muevas";
+}
+function rtSave(){
+  const r = RT.res; if (!r) return;
+  const d = wday(todayIso()); if (r.rhr) setp(d, "test.rhr", r.rhr); if (r.rmssd) setp(d, "test.rmssd", r.rmssd);
+  ui.date = todayIso(); commit(); toast("Test en reposo guardado"); RT.phase = "setup"; rtClose();
+}
+function rtVerdict(r){
+  if (!r.base || !r.rmssd) return "";
+  const low = r.rmssd < r.base.rmssd * 0.85, hi = r.rhr && r.base.rhr && r.rhr >= r.base.rhr + 5;
+  if (low && hi) return `<div class="note bad">VFC por debajo de tu media (${r.base.rmssd} ms) y pulso por encima (${r.base.rhr}): hoy, entreno suave o solo técnica y movilidad.</div>`;
+  if (low || hi) return `<div class="note">${low ? `VFC algo por debajo de tu media (${r.base.rmssd} ms)` : `Pulso en reposo algo alto respecto a tu media (${r.base.rhr})`}: entrena, pero sin buscar marcas.</div>`;
+  return `<div class="note ok">Dentro de tu normalidad (media: ${r.base.rmssd} ms · ${r.base.rhr} ppm). Día normal.</div>`;
+}
+function rtRender(){
+  const el = $("#rtov"); if (!el) return;
+  let h = `<div class="as-top"><button class="btn" data-action="rt-close">${RT.phase === "run" ? "Cancelar" : "Cerrar"}</button>
+    <span class="as-conn ${AS.hrConn}">${AS.hrConn === "on" ? "♥ " + esc((HRM.link && HRM.link.name) || "Pulsómetro") : AS.hrConn === "lost" ? "Pulsómetro perdido" : "Sin pulsómetro"}</span></div>`;
+  if (RT.phase === "setup"){
+    h += `<h2 class="as-h">Test en reposo</h2>
+      <ul class="fms-ul"><li>Al despertar, después de ir al baño y antes del café.</li><li>Banda con los electrodos húmedos, tumbado boca arriba.</li><li>3 minutos sin moverte ni hablar, respirando normal. El primero estabiliza y los dos últimos miden.</li><li>Una vez por semana, siempre el mismo día y en las mismas condiciones.</li></ul>
+      ${AS.hrConn === "on" ? "" : `<button class="btn accent as-wide" data-action="rt-hr" ${AS.hrConn === "connecting" ? "disabled" : ""}>${AS.hrConn === "connecting" ? "Conectando…" : S().bleHr && isNative() ? "Conectar el pulsómetro" : "Buscar el pulsómetro"}</button>`}
+      ${AS.hrErr ? `<div class="note bad">${esc(AS.hrErr)}</div>` : ""}
+      <div class="as-live"><div><b id="rtLive">${hrFresh() ?? "–"}</b><small>pulso</small></div></div>
+      <button class="btn primary as-wide" data-action="rt-start" ${AS.hrConn === "on" ? "" : "disabled"}>Empezar (3 min)</button>`;
+  }
+  if (RT.phase === "run") h += `<div class="as-phase steady" id="rtPh">Estabilizando… quieto y respirando normal</div><div class="as-clock" id="rtClock">3:00</div>
+      <div class="as-big kb-hr"><div><b id="rtLive">${hrFresh() ?? "–"}</b><small>pulso</small></div></div><p class="hint" style="text-align:center">Pitará al terminar. Puedes dejar el móvil boca abajo.</p>`;
+  if (RT.phase === "done"){
+    const r = RT.res, cell = (v, l) => `<div><b>${v ?? "–"}</b><small>${l}</small></div>`;
+    h += `<h2 class="as-h">Resultado</h2><div class="as-live">${cell(r.rhr, "pulso en reposo")}${cell(r.rmssd != null ? r.rmssd + " ms" : null, "VFC (RMSSD)")}</div>
+      ${r.rmssd == null ? `<div class="note bad">No han llegado suficientes latidos limpios para la VFC (${r.n}). Revisa que la banda esté húmeda y bien ajustada, y repite.</div>` : ""}
+      ${rtVerdict(r) || `<p class="hint">Con 3 tests más ya tendrás tu media y la app te dirá si estás por encima o por debajo de lo normal.</p>`}
+      <p class="hint">Lo que importa es la tendencia: si el pulso en reposo baja y la VFC sube a lo largo de semanas, vas mejorando. Un día suelto no significa nada.</p>
+      <div class="row as-runbtns"><button class="btn primary" data-action="rt-save">Guardar</button><button class="btn" data-action="rt-close">Descartar</button></div>`;
+  }
+  el.innerHTML = `<div class="as-wrap">${h}</div>`;
+}
+
 
 /* ---------------- Render general ---------------- */
 function render(){
@@ -2819,7 +2941,7 @@ function timerEnd(keep){
   }
   render();
 }
-document.addEventListener("visibilitychange", () => { if ((T.on || AS.phase === "run" || KB.phase === "run") && document.visibilityState === "visible") lockScreen(); });
+document.addEventListener("visibilitychange", () => { if ((T.on || AS.phase === "run" || KB.phase === "run" || RT.phase === "run") && document.visibilityState === "visible") lockScreen(); });
 
 /* ---------------- Acciones ---------------- */
 let saveTimer = null;
@@ -2883,6 +3005,8 @@ const A = {
   "as-connect": () => asConnect(),
   "as-hr": () => asHrConnect(),
   "kb-open": () => kbOpen(),
+  "rt-open": () => rtOpen(), "rt-close": () => rtClose(), "rt-hr": () => rtHrConnect(), "rt-start": () => rtStart(), "rt-save": () => rtSave(),
+  "as-subw": b => { S().subW = Math.max(60, Math.min(400, (S().subW || 140) + Number(b.dataset.d))); save(); AS.cfg = asDefaults(AS.mode); asRender(); },
   "kb-close": () => kbClose(),
   "kb-hr": () => kbHrConnect(),
   "kb-set": b => { kbSet(b.dataset.k, b.dataset.num ? Number(b.dataset.v) : b.dataset.v); kbRender(); },
@@ -3061,7 +3185,7 @@ $("#fileIn").addEventListener("change", async e => {
 function toCSV(){
   const cols = ["fecha","sueno","energia","p3_completos","lateral_simetrica","fin_dia_costilla","flexor_hk","frog_resp","pullover_reps","pullover_kg","oso","oso_s","hollow_s","hollow_var","leg_raises","hanging_hollow","rot_izq","rot_der","ext_banco","rib_grab","wall_slides","bu_kg","bu_series","bu_reps","arrastre_reps","arrastre_sin_bu","cadera_bajo_campana","contralateral","isometria_3pos","plancha_pared_s","tgu_kg","tgu_izq","tgu_der",
     "hk_series","hk_reps","hk_reps_antes_ardor","hk_sonda_ok","pie_reps_antes_ardor","pie_costilla_abre","oh_bu_s","oh_lado_s","oh_otro_s","carry","carry_kg","carry_paseos","retest",
-    "b_modo","fsq_kg","fsq_series","fsq_reps","swing_kg","swing_series","swing_reps","row_kg","row_series","row_reps","scarry_kg","scarry_series","scarry_paseos","airbike_tipo","airbike_intervalos","airbike_min","airbike_vatios","airbike_rpm","airbike_kcal","airbike_fc","airbike_fc_max","kb_ejercicio","kb_kg","kb_series","kb_reps","kb_fc_max","kb_recup_s","test_vatios_max","test_rpm_mas","creatina","suero","despertares","luz_antes_2330","cafe_antes_14","tomas_proteina","paseo_min","peso","cintura","tobillo_izq","tobillo_der","mov_nivel","mov_hechos","b_kg_max","b_kg_rondas","b_rondas","b_rondas_completas","b_limpia_video","video","n90_resp","n90_lado_dificil","press_rodillas_reps","oh_marcha","oh_rotaciones","hombro_izq","hombro_der","couch_resp","armbar_s","armbar_kg","bent_armbar","halo","hombro_ext","sldl_reps","sldl_kg","bajada_pierna","volteos","notas"];
+    "b_modo","fsq_kg","fsq_series","fsq_reps","swing_kg","swing_series","swing_reps","row_kg","row_series","row_reps","scarry_kg","scarry_series","scarry_paseos","airbike_tipo","airbike_intervalos","airbike_min","airbike_vatios","airbike_rpm","airbike_kcal","airbike_fc","airbike_fc_max","kb_ejercicio","kb_kg","kb_series","kb_reps","kb_fc_max","kb_recup_s","fc_reposo","vfc_rmssd","test_bici_w","test_bici_fc","test_bici_bajada","test_vatios_max","test_rpm_mas","creatina","suero","despertares","luz_antes_2330","cafe_antes_14","tomas_proteina","paseo_min","peso","cintura","tobillo_izq","tobillo_der","mov_nivel","mov_hechos","b_kg_max","b_kg_rondas","b_rondas","b_rondas_completas","b_limpia_video","video","n90_resp","n90_lado_dificil","press_rodillas_reps","oh_marcha","oh_rotaciones","hombro_izq","hombro_der","couch_resp","armbar_s","armbar_kg","bent_armbar","halo","hombro_ext","sldl_reps","sldl_kg","bajada_pierna","volteos","notas"];
   const q = v => v == null ? "" : /[",;\n]/.test(String(v)) ? `"${String(v).replace(/"/g,'""')}"` : String(v);
   const rows = Object.keys(DB.days).sort().map(x => { const d = DB.days[x], g = p => getp(d, p); return [x, d.sueno, d.energia, p3Done(d), g("p3.lateral") ? 1 : "", d.finDia, g("extra.flex.done") ? 1 : "", g("extra.frog.done") ? (g("extra.frog.resp") ?? "sí") : "",
     g("extra.pull.done") ? (g("extra.pull.reps") ?? "sí") : "", g("extra.pull.kg"), g("extra.bear.done") ? (g("extra.bear.var") ?? "sí") : "", g("extra.bear.secs"),
@@ -3071,7 +3195,7 @@ function toCSV(){
     g("a.hk.series"), g("a.hk.reps"), g("a.hk.ardor"), g("a.hk.sondaOk") ? 1 : "", g("a.pie.ardor"), g("a.pie.abre") ? 1 : "",
     g("a.oh.bu"), g("a.oh.lado"), g("a.oh.otro"), g("a.carry.var"), g("a.carry.kg"), g("a.carry.paseos"), g("a.retest.done") ? 1 : "",
     hasB(d) ? bMode(d, x) : "", ...FZ.flatMap(e => getp(d, "b.f."+e.k+".done") ? [g("b.f."+e.k+".kg"), g("b.f."+e.k+".series"), g("b.f."+e.k+".reps")] : ["","",""]),
-    airDone(d) ? (g("air.tipo") ?? "sí") : "", g("air.rondas"), g("air.min"), g("air.vatios"), g("air.rpm"), g("air.kcal"), g("air.fc"), g("air.fcMax"), g("kb.ses.exT"), g("kb.ses.kg"), g("kb.series"), g("kb.reps"), g("kb.fcMax"), g("kb.ses.recAvg"), g("air.testW"), g("air.testRPM"), g("sup.cre") ? 1 : "", g("sup.suero") ? 1 : "",
+    airDone(d) ? (g("air.tipo") ?? "sí") : "", g("air.rondas"), g("air.min"), g("air.vatios"), g("air.rpm"), g("air.kcal"), g("air.fc"), g("air.fcMax"), g("kb.ses.exT"), g("kb.ses.kg"), g("kb.series"), g("kb.reps"), g("kb.fcMax"), g("kb.ses.recAvg"), g("test.rhr"), g("test.rmssd"), g("air.subW"), g("air.subHr"), g("air.subHrr"), g("air.testW"), g("air.testRPM"), g("sup.cre") ? 1 : "", g("sup.suero") ? 1 : "",
     d.despertares, g("hab.luz") ? 1 : "", g("hab.cafe") ? 1 : "", g("hab.prot"), g("paseo.done") ? (g("paseo.min") ?? "sí") : "", g("cuerpo.peso"), g("cuerpo.cintura"), g("cuerpo.tobIzq"), g("cuerpo.tobDer"),
     (() => { const m = movPlan(x); return m.lv && movDone(d) ? MOV_LV[m.lv] : ""; })(), movDone(d) || "", maxBkg(d), roundKgs(d).join("/"), (g("b.rounds")||[]).length || "", roundsDone(d) || "", g("b.limpia") ? 1 : "", d.video ? 1 : "", g("extra.n90.done") ? (g("extra.n90.resp") ?? "sí") : "", g("extra.n90.dif"), g("a.tk.done") ? (g("a.tk.reps") ?? "sí") : "", g("a.oh.march") ? 1 : "", g("a.oh.rot") ? 1 : "", g("cuerpo.hIzq"), g("cuerpo.hDer"), g("extra.couch.done") ? (g("extra.couch.resp") ?? "sí") : "", g("extra.armbar.done") ? (g("extra.armbar.secs") ?? "sí") : "", g("extra.armbar.kg"), g("extra.barm.done") ? 1 : "", g("extra.halo.done") ? (g("extra.halo.reps") ?? "sí") : "", g("extra.shext.done") ? 1 : "", g("extra.sldl.done") ? (g("extra.sldl.reps") ?? "sí") : "", g("extra.sldl.kg"), g("extra.llower.done") ? (g("extra.llower.reps") ?? "sí") : "", g("extra.roll.done") ? (g("extra.roll.dif") ?? "sí") : "", d.notas].map(q).join(","); });
   return [cols.join(","), ...rows].join("\n");
