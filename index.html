@@ -346,7 +346,7 @@ nav.tabs button svg{padding:2px 6px;width:22px;height:22px;box-sizing:content-bo
 <script src="capacitor.js"></script>
 <script>
 "use strict";
-const VERSION = "3.8.0";
+const VERSION = "3.9.0";
 const KEY = "correctivo.v1";
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -685,6 +685,15 @@ const LIB = [
   { k:"barm", a:"hombro", t:"Bent armbar", s:"Desde el armbar, baja el codo hasta las costillas con el antebrazo vertical; 1-2 respiraciones. Sube abriendo el dorsal. Sin forzar el hombro" },
   { k:"halo", a:"hombro", t:"Halo en half kneeling", s:"Campana bottoms-up en goblet, pelvis nivelada y alto por la coronilla. 4-6 halos por sentido sin perder la postura; para cuando empiece a bailar",
     x:() => stepper("extra.halo.reps", { label:"Halos/lado", def:4 }) },
+  { k:"flpress", a:"hombro", t:"Floor press (SFMA)", s:"Boca arriba, un brazo estirado por encima de la cabeza y el otro al lado, palmas arriba y sin encoger hombros. Empuja fuerte los dos contra el suelo, haz una respiración completa y suelta. Si tira o molesta, almohadas bajo el brazo de arriba; quítalas cuando llegue cómodo. Más con el izquierdo arriba",
+    x:() => stepper("extra.flpress.reps", { label:"Reps/lado", def:5 }),
+    y:() => `<div class="field"><label>Almohadas bajo el izquierdo</label>${chipsSet("extra.flpress.alm", ["2","1","0"])}</div>` },
+  { k:"wallab", a:"hombro", t:"Abducción en pared con columna pegada", s:"Sentado con el coxis, la espalda y la nuca contra la pared. Sube el brazo deslizando el antebrazo por la pared; cuando se despega o se separa la espalda, vuelve. Respiración normal. Es el «para si se abren las costillas» hecho ejercicio",
+    x:() => stepper("extra.wallab.reps", { label:"Reps/lado", def:6 }),
+    y:() => `<div class="field"><label>Se despega antes</label>${chipsSet("extra.wallab.dif", ["Izquierdo","Derecho","Igual"])}</div>` },
+  { k:"rrl", a:"hombro", t:"Reach – roll – lift", s:"Sentado sobre los talones, tronco bajo, apoyado en un brazo. Desliza el otro adelante, gira la palma hacia arriba y levántalo con el codo estirado. Aguanta arriba. Siguiente paso cuando el floor press y la pared vayan bien",
+    x:() => stepper("extra.rrl.secs", { label:"Segundos arriba", def:3 }),
+    y:() => stepper("extra.rrl.reps", { label:"Reps/lado", def:5 }) },
   { k:"shext", a:"hombro", t:"Extensión de hombro sentado", s:"Sentado, manos detrás con los dedos hacia atrás, alto. Lleva la cadera adelante con la respiración hasta notar el estiramiento delante del hombro" },
   { k:"sldl", a:"unil", t:"Peso muerto a una pierna", s:"Campana junto al pie de apoyo; la otra pierna se aleja rozando el suelo hasta despegar. Línea recta de la oreja al tobillo; 3-5 por lado. Compara lados",
     x:() => stepper("extra.sldl.reps", { label:"Reps/lado", def:5 }), y:() => kgChips("extra.sldl.kg", undefined, [12,16,20,24]) },
@@ -771,7 +780,7 @@ const FMS = [
     clr:{ t:"Despeje de flexión", how:"Postura del niño: glúteos a los talones, pecho a los muslos y brazos estirados delante." } },
 ];
 const FMS_ORD = ["aslr","sm","rs","tspu","lunge","hurdle","squat"];   // jerarquía correctiva del libro (cap. 11)
-const FMS_FIX = { aslr:["llower","couch","n90"], sm:["shext","ribgrab","rot","barm"], rs:["roll","bear","pull"], tspu:["plank","hollow","bear"], lunge:["halo","couch","n90"], hurdle:["sldl","n90","couch"], squat:["frog","n90"] };
+const FMS_FIX = { aslr:["llower","couch","n90"], sm:["ribgrab","flpress","wallab","rrl","shext","rot","barm"], rs:["roll","bear","pull"], tspu:["plank","hollow","bear"], lunge:["halo","couch","n90"], hurdle:["sldl","n90","couch"], squat:["frog","n90"] };
 const FMS_PARK = {
   aslr:"Peso muerto y swing pesados, aparcados: solo ligeros y técnicos.",
   sm:"Press pesado y bottoms-up pesado del lado peor, aparcados: press de rodillas ligero con los criterios de parada y armbar ligero. El doble press espera.",
@@ -1668,6 +1677,9 @@ const AIF = {};
   b("extra.couch.done", "Couch stretch"); i("extra.couch.resp", "Couch stretch: respiraciones por lado", 1, 20);
   b("extra.armbar.done", "Kettlebell armbar"); i("extra.armbar.secs", "Armbar: segundos por lado", 5, 120); e("extra.armbar.kg", "Armbar: kg", [8,12,16]);
   b("extra.barm.done", "Bent armbar"); b("extra.halo.done", "Halo en half kneeling"); i("extra.halo.reps", "Halo: halos por lado", 1, 20); b("extra.shext.done", "Extensión de hombro sentado");
+  b("extra.flpress.done", "Floor press (SFMA)"); i("extra.flpress.reps", "Floor press: reps por lado", 1, 20); e("extra.flpress.alm", "Floor press: almohadas bajo el izquierdo", ["2","1","0"]);
+  b("extra.wallab.done", "Abducción en pared"); i("extra.wallab.reps", "Abducción en pared: reps por lado", 1, 20); e("extra.wallab.dif", "Abducción en pared: lado que se despega antes", ["Izquierdo","Derecho","Igual"]);
+  b("extra.rrl.done", "Reach-roll-lift"); i("extra.rrl.secs", "Reach-roll-lift: segundos arriba", 1, 30); i("extra.rrl.reps", "Reach-roll-lift: reps por lado", 1, 20);
   b("extra.sldl.done", "Peso muerto a una pierna"); i("extra.sldl.reps", "Peso muerto a una pierna: reps por lado", 1, 15); e("extra.sldl.kg", "Peso muerto a una pierna: kg", [12,16,20,24]);
   b("extra.llower.done", "Bajada de pierna con apoyo"); i("extra.llower.reps", "Bajada de pierna: reps por lado", 1, 20);
   b("extra.roll.done", "Volteos (rolling)"); e("extra.roll.dif", "Volteos: lado que cuesta más", ["Izquierdo","Derecho","Igual"]);
@@ -3185,7 +3197,7 @@ $("#fileIn").addEventListener("change", async e => {
 function toCSV(){
   const cols = ["fecha","sueno","energia","p3_completos","lateral_simetrica","fin_dia_costilla","flexor_hk","frog_resp","pullover_reps","pullover_kg","oso","oso_s","hollow_s","hollow_var","leg_raises","hanging_hollow","rot_izq","rot_der","ext_banco","rib_grab","wall_slides","bu_kg","bu_series","bu_reps","arrastre_reps","arrastre_sin_bu","cadera_bajo_campana","contralateral","isometria_3pos","plancha_pared_s","tgu_kg","tgu_izq","tgu_der",
     "hk_series","hk_reps","hk_reps_antes_ardor","hk_sonda_ok","pie_reps_antes_ardor","pie_costilla_abre","oh_bu_s","oh_lado_s","oh_otro_s","carry","carry_kg","carry_paseos","retest",
-    "b_modo","fsq_kg","fsq_series","fsq_reps","swing_kg","swing_series","swing_reps","row_kg","row_series","row_reps","scarry_kg","scarry_series","scarry_paseos","airbike_tipo","airbike_intervalos","airbike_min","airbike_vatios","airbike_rpm","airbike_kcal","airbike_fc","airbike_fc_max","kb_ejercicio","kb_kg","kb_series","kb_reps","kb_fc_max","kb_recup_s","fc_reposo","vfc_rmssd","test_bici_w","test_bici_fc","test_bici_bajada","test_vatios_max","test_rpm_mas","creatina","suero","despertares","luz_antes_2330","cafe_antes_14","tomas_proteina","paseo_min","peso","cintura","tobillo_izq","tobillo_der","mov_nivel","mov_hechos","b_kg_max","b_kg_rondas","b_rondas","b_rondas_completas","b_limpia_video","video","n90_resp","n90_lado_dificil","press_rodillas_reps","oh_marcha","oh_rotaciones","hombro_izq","hombro_der","couch_resp","armbar_s","armbar_kg","bent_armbar","halo","hombro_ext","sldl_reps","sldl_kg","bajada_pierna","volteos","notas"];
+    "b_modo","fsq_kg","fsq_series","fsq_reps","swing_kg","swing_series","swing_reps","row_kg","row_series","row_reps","scarry_kg","scarry_series","scarry_paseos","airbike_tipo","airbike_intervalos","airbike_min","airbike_vatios","airbike_rpm","airbike_kcal","airbike_fc","airbike_fc_max","kb_ejercicio","kb_kg","kb_series","kb_reps","kb_fc_max","kb_recup_s","fc_reposo","vfc_rmssd","test_bici_w","test_bici_fc","test_bici_bajada","test_vatios_max","test_rpm_mas","creatina","suero","despertares","luz_antes_2330","cafe_antes_14","tomas_proteina","paseo_min","peso","cintura","tobillo_izq","tobillo_der","mov_nivel","mov_hechos","b_kg_max","b_kg_rondas","b_rondas","b_rondas_completas","b_limpia_video","video","n90_resp","n90_lado_dificil","press_rodillas_reps","oh_marcha","oh_rotaciones","hombro_izq","hombro_der","couch_resp","armbar_s","armbar_kg","bent_armbar","halo","hombro_ext","sldl_reps","sldl_kg","bajada_pierna","volteos","floor_press","abduccion_pared","reach_roll_lift","notas"];
   const q = v => v == null ? "" : /[",;\n]/.test(String(v)) ? `"${String(v).replace(/"/g,'""')}"` : String(v);
   const rows = Object.keys(DB.days).sort().map(x => { const d = DB.days[x], g = p => getp(d, p); return [x, d.sueno, d.energia, p3Done(d), g("p3.lateral") ? 1 : "", d.finDia, g("extra.flex.done") ? 1 : "", g("extra.frog.done") ? (g("extra.frog.resp") ?? "sí") : "",
     g("extra.pull.done") ? (g("extra.pull.reps") ?? "sí") : "", g("extra.pull.kg"), g("extra.bear.done") ? (g("extra.bear.var") ?? "sí") : "", g("extra.bear.secs"),
@@ -3197,7 +3209,7 @@ function toCSV(){
     hasB(d) ? bMode(d, x) : "", ...FZ.flatMap(e => getp(d, "b.f."+e.k+".done") ? [g("b.f."+e.k+".kg"), g("b.f."+e.k+".series"), g("b.f."+e.k+".reps")] : ["","",""]),
     airDone(d) ? (g("air.tipo") ?? "sí") : "", g("air.rondas"), g("air.min"), g("air.vatios"), g("air.rpm"), g("air.kcal"), g("air.fc"), g("air.fcMax"), g("kb.ses.exT"), g("kb.ses.kg"), g("kb.series"), g("kb.reps"), g("kb.fcMax"), g("kb.ses.recAvg"), g("test.rhr"), g("test.rmssd"), g("air.subW"), g("air.subHr"), g("air.subHrr"), g("air.testW"), g("air.testRPM"), g("sup.cre") ? 1 : "", g("sup.suero") ? 1 : "",
     d.despertares, g("hab.luz") ? 1 : "", g("hab.cafe") ? 1 : "", g("hab.prot"), g("paseo.done") ? (g("paseo.min") ?? "sí") : "", g("cuerpo.peso"), g("cuerpo.cintura"), g("cuerpo.tobIzq"), g("cuerpo.tobDer"),
-    (() => { const m = movPlan(x); return m.lv && movDone(d) ? MOV_LV[m.lv] : ""; })(), movDone(d) || "", maxBkg(d), roundKgs(d).join("/"), (g("b.rounds")||[]).length || "", roundsDone(d) || "", g("b.limpia") ? 1 : "", d.video ? 1 : "", g("extra.n90.done") ? (g("extra.n90.resp") ?? "sí") : "", g("extra.n90.dif"), g("a.tk.done") ? (g("a.tk.reps") ?? "sí") : "", g("a.oh.march") ? 1 : "", g("a.oh.rot") ? 1 : "", g("cuerpo.hIzq"), g("cuerpo.hDer"), g("extra.couch.done") ? (g("extra.couch.resp") ?? "sí") : "", g("extra.armbar.done") ? (g("extra.armbar.secs") ?? "sí") : "", g("extra.armbar.kg"), g("extra.barm.done") ? 1 : "", g("extra.halo.done") ? (g("extra.halo.reps") ?? "sí") : "", g("extra.shext.done") ? 1 : "", g("extra.sldl.done") ? (g("extra.sldl.reps") ?? "sí") : "", g("extra.sldl.kg"), g("extra.llower.done") ? (g("extra.llower.reps") ?? "sí") : "", g("extra.roll.done") ? (g("extra.roll.dif") ?? "sí") : "", d.notas].map(q).join(","); });
+    (() => { const m = movPlan(x); return m.lv && movDone(d) ? MOV_LV[m.lv] : ""; })(), movDone(d) || "", maxBkg(d), roundKgs(d).join("/"), (g("b.rounds")||[]).length || "", roundsDone(d) || "", g("b.limpia") ? 1 : "", d.video ? 1 : "", g("extra.n90.done") ? (g("extra.n90.resp") ?? "sí") : "", g("extra.n90.dif"), g("a.tk.done") ? (g("a.tk.reps") ?? "sí") : "", g("a.oh.march") ? 1 : "", g("a.oh.rot") ? 1 : "", g("cuerpo.hIzq"), g("cuerpo.hDer"), g("extra.couch.done") ? (g("extra.couch.resp") ?? "sí") : "", g("extra.armbar.done") ? (g("extra.armbar.secs") ?? "sí") : "", g("extra.armbar.kg"), g("extra.barm.done") ? 1 : "", g("extra.halo.done") ? (g("extra.halo.reps") ?? "sí") : "", g("extra.shext.done") ? 1 : "", g("extra.sldl.done") ? (g("extra.sldl.reps") ?? "sí") : "", g("extra.sldl.kg"), g("extra.llower.done") ? (g("extra.llower.reps") ?? "sí") : "", g("extra.roll.done") ? (g("extra.roll.dif") ?? "sí") : "", g("extra.flpress.done") ? (g("extra.flpress.alm") != null ? g("extra.flpress.alm") + " alm." : "sí") : "", g("extra.wallab.done") ? (g("extra.wallab.dif") ?? "sí") : "", g("extra.rrl.done") ? (g("extra.rrl.secs") ?? "sí") : "", d.notas].map(q).join(","); });
   return [cols.join(","), ...rows].join("\n");
 }
 
