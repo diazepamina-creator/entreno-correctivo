@@ -346,7 +346,7 @@ nav.tabs button svg{padding:2px 6px;width:22px;height:22px;box-sizing:content-bo
 <script src="capacitor.js"></script>
 <script>
 "use strict";
-const VERSION = "3.9.0";
+const VERSION = "3.9.1";
 const KEY = "correctivo.v1";
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -2175,7 +2175,9 @@ const BLE = {
       const dl = await P.addListener(`disconnected|${dev.deviceId}`, () => onLost());
       const nl = await P.addListener(`notification|${dev.deviceId}|${FTMS_SVC}|${FTMS_IBD}`, ev => { try{ onData(parseIBD(hexToDV(ev && ev.value))); }catch(_){} });
       await P.startNotifications({ deviceId: dev.deviceId, service: FTMS_SVC, characteristic: FTMS_IBD });
-      this.link = { name: dev.name || (saved && saved.name) || "Airbike", stop: async () => {
+      this.link = { name: dev.name || (saved && saved.name) || "Airbike",
+        resub: async () => { try{ await P.stopNotifications({ deviceId: dev.deviceId, service: FTMS_SVC, characteristic: FTMS_IBD }); }catch(_){} await P.startNotifications({ deviceId: dev.deviceId, service: FTMS_SVC, characteristic: FTMS_IBD }); },
+        stop: async () => {
         try{ dl.remove(); }catch(_){} try{ nl.remove(); }catch(_){}
         try{ await P.stopNotifications({ deviceId: dev.deviceId, service: FTMS_SVC, characteristic: FTMS_IBD }); }catch(_){}
         try{ await P.disconnect({ deviceId: dev.deviceId }); }catch(_){} } };
@@ -2311,19 +2313,37 @@ function asOpen(){
 async function asClose(){
   if (AS.phase === "run" && !confirm("¿Salir? La sesión se queda guardada como borrador y la recuperas al volver a abrir esta pantalla.")) return;
   if (AS.phase === "run") asDraftSave();
-  clearInterval(AS.iv); AS.iv = null; unlockScreen(); await BLE.close(); await HRM.close(); AS.conn = "off"; AS.hrConn = "off";
+  clearInterval(AS.iv); AS.iv = null; clearInterval(AS.wd); AS.wd = null; unlockScreen(); await BLE.close(); await HRM.close(); AS.conn = "off"; AS.hrConn = "off"; AS.stale = false;
   AS.open = false; $("#airses").classList.remove("on"); document.body.style.overflow = ""; render();
 }
 async function asConnect(){
   AS.conn = "connecting"; AS.err = ""; asRender();
   try{
+    AS.pk = 0; AS.bikeAt = 0; AS.connAt = Date.now(); AS.resubs = 0;
     await BLE.connect(asOnData, () => { AS.conn = "lost"; AS.lostAt = Date.now(); asRender(); if (AS.phase === "run"){ beep(330, 400); vib([300, 100, 300]); } });
-    AS.conn = "on";
+    AS.conn = "on"; AS.connAt = Date.now();
+    clearInterval(AS.wd); AS.wd = setInterval(asWatchdog, 2000);
   }catch(e){
     AS.conn = "off";
     AS.err = /cancel|NotFound|No device|User cancelled/i.test((e && (e.name + " " + e.message)) || "") ? "No se ha elegido la bici." : ((e && e.message) || "No se ha podido conectar.");
   }
   asRender();
+}
+// Si la bici figura conectada pero no llegan datos, se reactivan las notificaciones (y se avisa)
+async function asWatchdog(){
+  if (!AS.open || AS.conn !== "on"){ return; }
+  const last = AS.bikeAt || AS.connAt || 0, gap = Date.now() - last;
+  if (gap > 6000){
+    if (!AS.stale){ AS.stale = true; AS.phase === "run" ? null : asRender(); }
+    if (AS.resubs < 3 && BLE.link && BLE.link.resub && !AS.resubbing){
+      AS.resubbing = true; AS.resubs++;
+      try{ await BLE.link.resub(); }catch(_){}
+      AS.resubbing = false;
+    }
+  }
+}
+async function asBikeReconnect(){
+  clearInterval(AS.wd); try{ await BLE.close(); }catch(_){} AS.conn = "off"; AS.stale = false; await asConnect();
 }
 async function asHrConnect(){
   AS.hrConn = "connecting"; AS.hrErr = ""; asRender();
@@ -2348,6 +2368,7 @@ function asOnHr(o){
   if (AS.phase !== "run" && AS.open) asRenderLive();
 }
 function asOnData(o){
+  AS.pk = (AS.pk || 0) + 1; AS.bikeAt = Date.now(); AS.stale = false;
   const { hr: bikeHr, ...rest } = o;
   AS.live = { ...AS.live, ...rest, at: Date.now() };
   if (bikeHr && AS.hrConn !== "on") AS.live = { ...AS.live, hr: bikeHr, hrAt: Date.now() };
@@ -2497,6 +2518,7 @@ function asRender(){
       ${AS.err ? `<div class="note bad">${esc(AS.err)}</div>` : ""}
       ${AS.hrConn === "on" ? `<p class="hint as-hrok">♥ ${esc((HRM.link && HRM.link.name) || "Pulsómetro")} conectado</p>` : `<button class="btn as-wide" data-action="as-hr" ${AS.hrConn === "connecting" ? "disabled" : ""}>${AS.hrConn === "connecting" ? "Conectando el pulsómetro…" : AS.hrConn === "lost" ? "Reconectar el pulsómetro" : S().bleHr && isNative() ? "Conectar el pulsómetro" : "Buscar el pulsómetro"}</button>`}
       ${AS.hrErr ? `<div class="note bad">${esc(AS.hrErr)}</div>` : ""}
+      ${AS.conn === "on" && AS.stale ? `<div class="note bad">La bici figura conectada, pero no llegan datos (${AS.pk || 0} mensajes). Pedalea para despertar la consola; si sigue igual, <button class="link" data-action="as-bikere">reconectar la bici</button>.</div>` : ""}
       <div class="as-live" id="asLive">${asLiveHtml()}</div>
       <div class="field"><label>Tipo de sesión</label><div class="chips">${AS_MODES.map(x => `<button class="chip sm" data-action="as-mode" data-v="${x.k}" aria-pressed="${AS.mode === x.k}">${x.t}${asSuggestMode() === x.k ? " · hoy" : ""}</button>`).join("")}</div></div>`;
     if (m.iv) h += `<div class="row as-cfg">${asStep("reps", "Series", 1, 40)}${asStep("on", "Fuerte (s)", 3, 120)}${asStep("off", "Suave (s)", 5, 300)}</div>`;
@@ -2549,6 +2571,7 @@ function asRenderRun(t, seg){
     ${extra ? `<p class="as-tg"><b>${extra}</b></p>` : ""}
     ${tot ? `<p class="as-tg">${done} de ${tot} hechas${lastIv && lastIv.pw != null ? ` · última: pico ${lastIv.pw} W · ${lastIv.r ?? "–"} RPM` : ""}${lastIv && lastIv.hrRec != null ? ` · el pulso bajó ${lastIv.hrRec}` : ""}</p>` : ""}
     ${AS.hrConn === "lost" ? `<div class="note bad">Se ha perdido el pulsómetro. <button class="link" data-action="as-hr">reconectar</button></div>` : ""}
+    ${AS.conn === "on" && AS.stale ? `<div class="note bad">No llegan datos de la bici. <button class="link" data-action="as-bikere">reconectar la bici</button></div>` : ""}
     ${AS.warn ? `<div class="note bad">${esc(AS.warn)}</div>` : ""}
     ${AS.conn === "lost" ? `<div class="note bad">Se ha perdido la conexión con la bici. El tiempo sigue contando. <button class="link" data-action="as-connect">reconectar</button></div>` : ""}
     <canvas id="asChart" class="as-chart" height="150"></canvas>`;
@@ -3016,6 +3039,7 @@ const A = {
   "as-close": () => asClose(),
   "as-connect": () => asConnect(),
   "as-hr": () => asHrConnect(),
+  "as-bikere": () => asBikeReconnect(),
   "kb-open": () => kbOpen(),
   "rt-open": () => rtOpen(), "rt-close": () => rtClose(), "rt-hr": () => rtHrConnect(), "rt-start": () => rtStart(), "rt-save": () => rtSave(),
   "as-subw": b => { S().subW = Math.max(60, Math.min(400, (S().subW || 140) + Number(b.dataset.d))); save(); AS.cfg = asDefaults(AS.mode); asRender(); },
